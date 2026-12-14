@@ -54,6 +54,160 @@ This downloads the latest release, verifies its SHA-256 checksum, makes sure it 
 
 ---
 
+## Supported Linux Distributions & Package Repositories
+
+**Brunton** runs on every major Linux family. If you prefer to get it, and its updates, from your package manager, the repositories at `brunton.nuevvo.com` carry the same static binary (`x86_64` and `arm64`), signed with Brunton's [release key](https://brunton.nuevvo.com/repos/gpg.asc). Only this step needs `sudo`; the apps you install with Brunton never do.
+
+Every release is installed with the commands below on Debian, Ubuntu, Fedora, AlmaLinux, Rocky Linux, Arch Linux and openSUSE, and then has to install and remove a real app.
+
+### Debian family
+
+<table>
+  <tr>
+    <td align="center" width="140">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/debian-white.svg"><img src="docs/images/distros/debian.svg" width="48" height="48" alt=""></picture><br>
+      <strong>Debian</strong>
+    </td>
+    <td align="center" width="140">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/ubuntu-white.svg"><img src="docs/images/distros/ubuntu.svg" width="48" height="48" alt=""></picture><br>
+      <strong>Ubuntu</strong>
+    </td>
+    <td align="center" width="140">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/linuxmint-white.svg"><img src="docs/images/distros/linuxmint.svg" width="48" height="48" alt=""></picture><br>
+      <strong>Linux Mint</strong>
+    </td>
+    <td align="center" width="140">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/zorin-white.svg"><img src="docs/images/distros/zorin.svg" width="48" height="48" alt=""></picture><br>
+      <strong>Zorin OS</strong>
+    </td>
+    <td align="center" width="140">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/popos-white.svg"><img src="docs/images/distros/popos.svg" width="48" height="48" alt=""></picture><br>
+      <strong>Pop!_OS</strong>
+    </td>
+    <td align="center" width="140">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/mxlinux-white.svg"><img src="docs/images/distros/mxlinux.svg" width="48" height="48" alt=""></picture><br>
+      <strong>MX Linux</strong>
+    </td>
+  </tr>
+</table>
+
+…and all other distributions in the Debian family, such as elementary OS, KDE neon and deepin.
+
+```bash
+curl -fsSL https://brunton.nuevvo.com/repos/gpg.asc | sudo tee /usr/share/keyrings/brunton.asc >/dev/null
+echo "deb [arch=amd64,arm64 signed-by=/usr/share/keyrings/brunton.asc] https://brunton.nuevvo.com/repos/apt stable main" | sudo tee /etc/apt/sources.list.d/brunton.list
+sudo apt update && sudo apt install brunton
+```
+
+### Fedora & RHEL family
+
+<table>
+  <tr>
+    <td align="center" width="140">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/fedora-white.svg"><img src="docs/images/distros/fedora.svg" width="48" height="48" alt=""></picture><br>
+      <strong>Fedora</strong>
+    </td>
+    <td align="center" width="140">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/almalinux-white.svg"><img src="docs/images/distros/almalinux.svg" width="48" height="48" alt=""></picture><br>
+      <strong>AlmaLinux</strong>
+    </td>
+    <td align="center" width="140">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/rockylinux-white.svg"><img src="docs/images/distros/rockylinux.svg" width="48" height="48" alt=""></picture><br>
+      <strong>Rocky Linux</strong>
+    </td>
+    <td align="center" width="140">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/redhat-white.svg"><img src="docs/images/distros/redhat.svg" width="48" height="48" alt=""></picture><br>
+      <strong>RHEL</strong>
+    </td>
+  </tr>
+</table>
+
+…and all other distributions in the RHEL family, such as CentOS Stream and Oracle Linux.
+
+```bash
+sudo tee /etc/yum.repos.d/brunton.repo <<'EOF'
+[brunton]
+name=Brunton
+baseurl=https://brunton.nuevvo.com/repos/rpm
+enabled=1
+gpgcheck=1
+repo_gpgcheck=1
+gpgkey=https://brunton.nuevvo.com/repos/gpg.asc
+EOF
+sudo dnf install brunton
+```
+
+### Arch family
+
+<table>
+  <tr>
+    <td align="center" width="140">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/archlinux-white.svg"><img src="docs/images/distros/archlinux.svg" width="48" height="48" alt=""></picture><br>
+      <strong>Arch Linux</strong>
+    </td>
+    <td align="center" width="140">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/manjaro-white.svg"><img src="docs/images/distros/manjaro.svg" width="48" height="48" alt=""></picture><br>
+      <strong>Manjaro</strong>
+    </td>
+    <td align="center" width="140">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/cachyos-white.svg"><img src="docs/images/distros/cachyos.svg" width="48" height="48" alt=""></picture><br>
+      <strong>CachyOS</strong>
+    </td>
+    <td align="center" width="140">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/omarchy-white.svg"><img src="docs/images/distros/omarchy.svg" width="48" height="48" alt=""></picture><br>
+      <strong>Omarchy</strong>
+    </td>
+    <td align="center" width="140">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/endeavouros-white.svg"><img src="docs/images/distros/endeavouros.svg" width="48" height="48" alt=""></picture><br>
+      <strong>EndeavourOS</strong>
+    </td>
+  </tr>
+</table>
+
+…and all other distributions in the Arch family, such as Garuda Linux.
+
+```bash
+curl -fsSL https://brunton.nuevvo.com/repos/gpg.asc | sudo pacman-key --add -
+sudo pacman-key --lsign-key 236D948FC71E5F218FD27DEAB33ED5E379FF877C
+sudo tee -a /etc/pacman.conf <<'EOF'
+
+[brunton]
+Server = https://brunton.nuevvo.com/repos/arch/$arch
+EOF
+sudo pacman -Sy brunton
+```
+
+### openSUSE family
+
+<table>
+  <tr>
+    <td align="center" width="140">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/opensuse-white.svg"><img src="docs/images/distros/opensuse.svg" width="48" height="48" alt=""></picture><br>
+      <strong>openSUSE</strong>
+    </td>
+  </tr>
+</table>
+
+…both Leap and Tumbleweed, and all other distributions in the openSUSE family, such as SUSE Linux Enterprise.
+
+```bash
+sudo rpm --import https://brunton.nuevvo.com/repos/gpg.asc
+sudo zypper addrepo --refresh https://brunton.nuevvo.com/repos/rpm brunton
+sudo zypper install brunton
+```
+
+### Other distributions
+Void, Gentoo, Slackware, SteamOS and others: use the [quick install](#quick-install-linux). The binary has no dependencies and relies only on [freedesktop.org](https://www.freedesktop.org) standards. See [Requirements](#requirements) for notes on Alpine, NixOS and FUSE.
+
+### Switching from the `curl` install to a package
+The copy in `~/.local/bin` would hide the packaged one, so remove it first. Your installed apps are not affected:
+```bash
+rm -f ~/.local/bin/brunton && hash -r
+```
+If Brunton starts at login, run `brunton service install` again afterwards, so it starts the packaged copy.
+
+---
+
 ## Why Brunton?
 
 An AppImage is a great way to ship an app and an awkward way to own one. It sits in `~/Downloads` with no icon and no menu entry, `myapp://` links don't open it, and updating means hunting for the next file. Apps shipped as plain archives, like Android Studio, are worse: you unpack them, find the launcher and write the desktop entry yourself.
@@ -64,129 +218,6 @@ An AppImage is a great way to ship an app and an awkward way to own one. It sits
 - **More than AppImages:** `tar.gz`, `tar.xz` and `zip` bundles get the same treatment, even when they ship no icon or desktop entry of their own.
 - **Updates that make sense:** Brunton works out how each app updates (by itself, through Brunton, or by hand), and can update everything at once.
 - **Zero runtime dependencies:** a single static Go binary that runs on any Linux distribution.
-
----
-
-## Supported Linux Distributions
-
-<table>
-  <tr>
-    <td align="center" width="150">
-      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/ubuntu-white.svg"><img src="docs/images/distros/ubuntu.svg" width="48" height="48" alt="Ubuntu"></picture><br>
-      <strong>Ubuntu</strong>
-    </td>
-    <td align="center" width="150">
-      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/debian-white.svg"><img src="docs/images/distros/debian.svg" width="48" height="48" alt="Debian"></picture><br>
-      <strong>Debian</strong>
-    </td>
-    <td align="center" width="150">
-      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/linuxmint-white.svg"><img src="docs/images/distros/linuxmint.svg" width="48" height="48" alt="Linux Mint"></picture><br>
-      <strong>Linux Mint</strong>
-    </td>
-    <td align="center" width="150">
-      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/popos-white.svg"><img src="docs/images/distros/popos.svg" width="48" height="48" alt="Pop!_OS"></picture><br>
-      <strong>Pop!_OS</strong>
-    </td>
-    <td align="center" width="150">
-      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/zorin-white.svg"><img src="docs/images/distros/zorin.svg" width="48" height="48" alt="Zorin OS"></picture><br>
-      <strong>Zorin OS</strong>
-    </td>
-  </tr>
-  <tr>
-    <td align="center" width="150">
-      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/elementary-white.svg"><img src="docs/images/distros/elementary.svg" width="48" height="48" alt="elementary OS"></picture><br>
-      <strong>elementary OS</strong>
-    </td>
-    <td align="center" width="150">
-      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/kdeneon-white.svg"><img src="docs/images/distros/kdeneon.svg" width="48" height="48" alt="KDE neon"></picture><br>
-      <strong>KDE neon</strong>
-    </td>
-    <td align="center" width="150">
-      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/mxlinux-white.svg"><img src="docs/images/distros/mxlinux.svg" width="48" height="48" alt="MX Linux"></picture><br>
-      <strong>MX Linux</strong>
-    </td>
-    <td align="center" width="150">
-      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/deepin-white.svg"><img src="docs/images/distros/deepin.svg" width="48" height="48" alt="deepin"></picture><br>
-      <strong>deepin</strong>
-    </td>
-    <td align="center" width="150">
-      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/fedora-white.svg"><img src="docs/images/distros/fedora.svg" width="48" height="48" alt="Fedora"></picture><br>
-      <strong>Fedora</strong>
-    </td>
-  </tr>
-  <tr>
-    <td align="center" width="150">
-      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/redhat-white.svg"><img src="docs/images/distros/redhat.svg" width="48" height="48" alt="RHEL"></picture><br>
-      <strong>RHEL</strong>
-    </td>
-    <td align="center" width="150">
-      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/rockylinux-white.svg"><img src="docs/images/distros/rockylinux.svg" width="48" height="48" alt="Rocky Linux"></picture><br>
-      <strong>Rocky Linux</strong>
-    </td>
-    <td align="center" width="150">
-      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/almalinux-white.svg"><img src="docs/images/distros/almalinux.svg" width="48" height="48" alt="AlmaLinux"></picture><br>
-      <strong>AlmaLinux</strong>
-    </td>
-    <td align="center" width="150">
-      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/centos-white.svg"><img src="docs/images/distros/centos.svg" width="48" height="48" alt="CentOS Stream"></picture><br>
-      <strong>CentOS Stream</strong>
-    </td>
-    <td align="center" width="150">
-      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/opensuse-white.svg"><img src="docs/images/distros/opensuse.svg" width="48" height="48" alt="openSUSE"></picture><br>
-      <strong>openSUSE</strong>
-    </td>
-  </tr>
-  <tr>
-    <td align="center" width="150">
-      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/archlinux-white.svg"><img src="docs/images/distros/archlinux.svg" width="48" height="48" alt="Arch Linux"></picture><br>
-      <strong>Arch Linux</strong>
-    </td>
-    <td align="center" width="150">
-      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/manjaro-white.svg"><img src="docs/images/distros/manjaro.svg" width="48" height="48" alt="Manjaro"></picture><br>
-      <strong>Manjaro</strong>
-    </td>
-    <td align="center" width="150">
-      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/endeavouros-white.svg"><img src="docs/images/distros/endeavouros.svg" width="48" height="48" alt="EndeavourOS"></picture><br>
-      <strong>EndeavourOS</strong>
-    </td>
-    <td align="center" width="150">
-      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/garudalinux-white.svg"><img src="docs/images/distros/garudalinux.svg" width="48" height="48" alt="Garuda Linux"></picture><br>
-      <strong>Garuda Linux</strong>
-    </td>
-    <td align="center" width="150">
-      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/cachyos-white.svg"><img src="docs/images/distros/cachyos.svg" width="48" height="48" alt="CachyOS"></picture><br>
-      <strong>CachyOS</strong>
-    </td>
-  </tr>
-  <tr>
-    <td align="center" width="150">
-      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/omarchy-white.svg"><img src="docs/images/distros/omarchy.svg" width="48" height="48" alt="Omarchy"></picture><br>
-      <strong>Omarchy</strong>
-    </td>
-    <td align="center" width="150">
-      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/steamdeck-white.svg"><img src="docs/images/distros/steamdeck.svg" width="48" height="48" alt="SteamOS"></picture><br>
-      <strong>SteamOS</strong>
-    </td>
-    <td align="center" width="150">
-      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/voidlinux-white.svg"><img src="docs/images/distros/voidlinux.svg" width="48" height="48" alt="Void Linux"></picture><br>
-      <strong>Void Linux</strong>
-    </td>
-    <td align="center" width="150">
-      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/gentoo-white.svg"><img src="docs/images/distros/gentoo.svg" width="48" height="48" alt="Gentoo"></picture><br>
-      <strong>Gentoo</strong>
-    </td>
-    <td align="center" width="150">
-      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/slackware-white.svg"><img src="docs/images/distros/slackware.svg" width="48" height="48" alt="Slackware"></picture><br>
-      <strong>Slackware</strong>
-    </td>
-  </tr>
-</table>
-
-Brunton relies only on [freedesktop.org](https://www.freedesktop.org) standards, not on any distribution's tools. It is developed and tested on Ubuntu; the others follow the same standards, and [reports](https://github.com/fevangelou/brunton/issues) are welcome.
-
-**Desktops:** GNOME, KDE Plasma, XFCE, Cinnamon, MATE, LXQt, LXDE, Budgie, Pantheon and Deepin, on Wayland or X11. Tiling window managers such as Hyprland, Sway and i3 work too: launchers like Walker, rofi, wofi and fuzzel pick up the menu entries, and dmenu finds the commands.
-
-See [Requirements](#requirements) for notes on Alpine, NixOS and FUSE.
 
 ---
 
@@ -248,8 +279,9 @@ A newer file of an installed app replaces it in place: same menu entry, same com
 
 ## Requirements
 
-- **Linux** on `x86_64` (`amd64`) or `arm64` (`aarch64`). The `arm64` build is cross-compiled and has had less testing.
+- **Linux**, any [family](#supported-linux-distributions--package-repositories), on `x86_64` (`amd64`) or `arm64` (`aarch64`). The `arm64` build is cross-compiled and has had less testing.
 - **Runtime dependencies:** none. `update-desktop-database`, `gtk-update-icon-cache` and `desktop-file-validate` are used if present, and most desktops have them. `tar.xz` files need `tar` and `xz`.
+- **Desktops:** GNOME, KDE Plasma, XFCE, Cinnamon, MATE, LXQt, LXDE, Budgie, Pantheon and Deepin, on Wayland or X11. Tiling window managers such as Hyprland, Sway and i3 work too: launchers like Walker, rofi, wofi and fuzzel pick up the menu entries, and dmenu finds the commands.
 - **Running AppImages** may need `libfuse2` on your system. Installing them with Brunton does not.
 - **Alpine (musl):** Brunton runs, but most AppImages need a glibc compatibility layer.
 - **NixOS:** Brunton runs, but AppImages need `programs.appimage.enable`.

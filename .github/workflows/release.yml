@@ -40,6 +40,30 @@ jobs:
       - name: Build static binaries
         run: make dist
 
+      - name: Install packaging tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq dpkg-dev apt-utils createrepo-c pacman-package-manager xz-utils gnupg
+          GOBIN="$RUNNER_TEMP/bin" go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.2
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      # The run number is the package release, so republishing a version still
+      # reaches people who installed an earlier build of it
+      - name: Build packages and signed repositories
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          RELEASE: ${{ github.run_number }}
+        run: |
+          export SIGNING_KEY="$RUNNER_TEMP/signing.key"
+          trap 'rm -f "$SIGNING_KEY"' EXIT
+          (umask 077; printf '%s\n' "$GPG_PRIVATE_KEY" > "$SIGNING_KEY")
+          gpg --batch --import "$SIGNING_KEY"
+          KEY_ID="$(gpg --list-secret-keys --with-colons | awk -F: '/^fpr/{print $10; exit}')"
+          grep -q "$KEY_ID" README.md || { echo "::error::README.md names a different signing key"; exit 1; }
+          tests/build-packages.sh
+          tests/build-repos.sh "$RUNNER_TEMP/repos" "$KEY_ID"
+          (cd dist && rm SHA256SUMS && sha256sum -- * > SHA256SUMS)
+
       - name: Extract release notes
         run: |
           awk -v ver="## v${VERSION}" '
@@ -53,11 +77,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --verify-tag --latest \
-            --title "v${VERSION}" --notes-file RELEASE_NOTES.md dist/*
+          # a version may be published again (moved tag): replace its files
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release view "$GITHUB_REF_NAME" --json assets -q '.assets[].name' |
+              xargs -r -n1 gh release delete-asset "$GITHUB_REF_NAME" --yes
+            gh release upload "$GITHUB_REF_NAME" dist/*
+            gh release edit "$GITHUB_REF_NAME" --latest --title "v${VERSION}" --notes-file RELEASE_NOTES.md
+          else
+            gh release create "$GITHUB_REF_NAME" --verify-tag --latest \
+              --title "v${VERSION}" --notes-file RELEASE_NOTES.md dist/*
+          fi
 
       # After the release exists, so clients never see a version they cannot download
-      - name: Announce it to installed copies (docs/updates/latest.json)
+      - name: Publish the repositories and docs/updates/latest.json
         run: |
           BASE="https://github.com/${GITHUB_REPOSITORY}/releases"
           sha() { sha256sum "dist/brunton-linux-$1" | cut -d' ' -f1; }
@@ -74,5 +106,30 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git fetch origin main && git checkout main
           mkdir -p docs/updates && cp "$RUNNER_TEMP/latest.json" docs/updates/latest.json
-          git add docs/updates/latest.json
-          git diff --cached --quiet || { git commit -m "Announce v${VERSION}"; git push origin main; }
+          rm -rf docs/repos && cp -r "$RUNNER_TEMP/repos" docs/repos
+          git add -A docs/updates/latest.json docs/repos
+          git diff --cached --quiet || { git commit -m "Publish v${VERSION} (build ${GITHUB_RUN_NUMBER}) to the repositories"; git push origin main; }
+
+  # Runs the README's own instructions on each distribution, against the live site
+  verify:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Wait for the site to serve this build
+        run: |
+          for i in $(seq 1 60); do
+            curl -fsS "https://brunton.nuevvo.com/repos/apt/dists/stable/InRelease" 2>/dev/null |
+              cmp -s - docs/repos/apt/dists/stable/InRelease && exit 0
+            sleep 10
+          done
+          echo "::error::the site still serves an older repository"; exit 1
+
+      - name: Install from the repositories on every Linux family
+        run: tests/test-repos.sh

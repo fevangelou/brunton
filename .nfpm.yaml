@@ -1,0 +1,35 @@
+# Packages for the repositories at https://brunton.nuevvo.com/repos
+# (tests/build-packages.sh fills in the variables)
+name: brunton
+arch: ${GOARCH}
+platform: linux
+version: ${VERSION}
+version_schema: none
+# Grows with every build, so a republished version still reaches everyone
+release: ${RELEASE}
+section: utils
+priority: optional
+maintainer: Nuevvo Webware P.C. <https://github.com/fevangelou/brunton>
+vendor: Nuevvo
+homepage: https://brunton.nuevvo.com
+license: GPL-3.0
+description: |-
+  Install AppImages and portable app bundles as Linux desktop apps
+  Gives AppImage, tar.gz, tar.xz and zip apps a menu entry, icon and terminal
+  command, and keeps them up to date. Command line, terminal UI and web UI.
+  Apps are installed per user, without root.
+
+contents:
+  - src: dist/brunton-linux-${GOARCH}
+    dst: /usr/bin/brunton
+    file_info:
+      mode: 0755
+  - src: LICENSE
+    dst: /usr/share/licenses/brunton/LICENSE
+  - src: CLI-GUIDE.md
+    dst: /usr/share/doc/brunton/CLI-GUIDE.md
+
+deb:
+  compression: xz
+rpm:
+  compression: xz
