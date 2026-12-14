@@ -4042,6 +4042,7 @@ func usage() {
 		{"brunton ui", "interactive terminal UI (browse, install, update)", ""},
 		{"brunton gui", "web GUI/PWA at 127.0.0.1:9999 (installable standalone)", ""},
 		{"brunton service <action>", "run the GUI in the background: install, restart, status, uninstall", ""},
+		{"brunton self-update", "update Brunton itself (--check: only look)", ""},
 		{"brunton self-uninstall", "remove Brunton itself (keeps installed apps)", ""},
 		{"brunton --version", "print version", ""},
 		{"brunton --help", "show this help", ""},
@@ -4101,7 +4102,7 @@ func main() {
 			panic(r)
 		}
 	}()
-	var force, yes, refresh, all, noOpen bool
+	var force, yes, refresh, all, noOpen, check, noRestart bool
 	var source string
 	var port int = 9999
 	var rest []string
@@ -4148,6 +4149,10 @@ func main() {
 			} else {
 				port = n
 			}
+		case a == "--check":
+			check = true
+		case a == "--no-restart": // used by the web GUI, which restarts itself
+			noRestart = true
 		case a == "--no-open":
 			noOpen = true
 		case a == "--version":
@@ -4233,6 +4238,8 @@ func main() {
 	case "service":
 		needTarget()
 		cmdService(target, port)
+	case "self-update":
+		cmdSelfUpdate(check, !noRestart)
 	case "self-uninstall":
 		cmdSelfUninstall(yes)
 	case "help":

@@ -298,6 +298,20 @@ brunton service status
 brunton service uninstall
 ```
 
+### `brunton self-update` — update Brunton itself
+
+```bash
+brunton self-update            # download, verify (SHA-256), test-run, replace
+brunton self-update --check    # only look
+```
+
+Replaces the running binary in one step; any failure leaves the current
+version in place. A background service running the same binary is restarted.
+Copies installed by a package manager (in `/usr/bin`) are left to it.
+
+The web and terminal UIs look for a new version at most once a day. Set
+`BRUNTON_NO_UPDATE_CHECK=1` to turn that off.
+
 ### `brunton self-uninstall` — remove Brunton itself
 
 Removes Brunton's PATH launcher (`~/.local/bin/brunton`) and its caches

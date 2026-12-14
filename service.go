@@ -58,8 +58,18 @@ func getServiceState() serviceState {
 	return serviceState{Supported: true, Enabled: is("is-enabled"), Active: is("is-active")}
 }
 
+// unitQuote quotes a path for a systemd Exec line.
+func unitQuote(exe string) string {
+	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`, `%`, `%%`, `$`, `$$`).Replace(exe) + `"`
+}
+
+// serviceRuns reports whether the installed unit starts this very binary.
+func serviceRuns(exe string) bool {
+	data, err := os.ReadFile(guiUnitPath())
+	return err == nil && strings.Contains(string(data), "\nExecStart="+unitQuote(exe)+" gui ")
+}
+
 func guiUnit(exe string, port int) string {
-	quoted := `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`, `%`, `%%`, `$`, `$$`).Replace(exe) + `"`
 	return fmt.Sprintf(`[Unit]
 Description=Brunton web GUI (user service)
 Documentation=https://brunton.nuevvo.com
@@ -71,7 +81,7 @@ RestartSec=3
 
 [Install]
 WantedBy=default.target
-`, quoted, port)
+`, unitQuote(exe), port)
 }
 
 // enableGUIService writes the unit and enables it for the next login,

@@ -22,6 +22,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -168,6 +169,7 @@ type guiService struct {
 	state    func() serviceState
 	install  func() error // enable the systemd unit, without starting it
 	handOver func()       // called once the response is out of the way
+	restart  func()       // the binary was replaced: start the new version
 }
 
 // waitForPort reports whether something accepts connections on addr in time.
@@ -311,6 +313,25 @@ func guiHandler(token string, svc *guiService) http.Handler {
 			_ = json.NewEncoder(w).Encode(st)
 			return
 		}
+		if r.URL.Path == "/api/self-update" {
+			if r.Method != "POST" {
+				_ = json.NewEncoder(w).Encode(updateStatus(true))
+				return
+			}
+			data, err := runBruntonJSON("self-update", "--no-restart")
+			var res struct{ Status string }
+			_ = json.Unmarshal(data, &res)
+			if err != nil {
+				w.WriteHeader(http.StatusBadRequest)
+				if len(data) == 0 {
+					data, _ = json.Marshal(map[string]string{"error": err.Error()})
+				}
+			} else if res.Status == "updated" {
+				svc.restart()
+			}
+			w.Write(data)
+			return
+		}
 		args, ok := guiArgs(r)
 		if !ok {
 			w.WriteHeader(http.StatusBadRequest)
@@ -351,18 +372,25 @@ func cmdGUI(port int, noOpen bool) {
 	// process's port, so stop serving, start it, and step aside once it
 	// answers; if it does not, undo that and carry on here.
 	addr = ln.Addr().String()
-	handOver := make(chan struct{}, 1)
-	handler := guiHandler(token, &guiService{
-		state:   getServiceState,
-		install: func() error { return enableGUIService(ln.Addr().(*net.TCPAddr).Port) },
-		handOver: func() {
+	handOver, restart := make(chan struct{}, 1), make(chan struct{}, 1)
+	signal := func(c chan struct{}) func() {
+		return func() {
 			select {
-			case handOver <- struct{}{}:
+			case c <- struct{}{}:
 			default:
 			}
-		},
+		}
+	}
+	// resolved now: after an update /proc/self/exe names the replaced file
+	exe, exeErr := ownExecutable()
+	handler := guiHandler(token, &guiService{
+		state:    getServiceState,
+		install:  func() error { return enableGUIService(ln.Addr().(*net.TCPAddr).Port) },
+		handOver: signal(handOver),
+		restart:  signal(restart),
 	})
 	for {
+		restarting := false
 		srv := &http.Server{Handler: handler}
 		failed := make(chan error, 1)
 		go func() { failed <- srv.Serve(ln) }()
@@ -370,11 +398,19 @@ func cmdGUI(port int, noOpen bool) {
 		case err := <-failed:
 			die("GUI server failed: %v", err)
 		case <-handOver:
+		case <-restart:
+			restarting = true
 		}
 		// Shutdown lets running requests finish (the page allows one job at a time)
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		_ = srv.Shutdown(ctx)
 		cancel()
+		if restarting && exeErr == nil {
+			// same process, new program: works in a terminal and as a service
+			info("Brunton was updated; restarting …")
+			err := syscall.Exec(exe, []string{exe, "gui", "--port", strconv.Itoa(ln.Addr().(*net.TCPAddr).Port), "--no-open"}, os.Environ())
+			die("cannot start the updated version: %v", err)
+		}
 		if err := systemctlUser("start", guiUnitName); err == nil && waitForPort(addr, 8*time.Second) {
 			info("Brunton now runs in the background and starts when you log in.")
 			info("To undo that: brunton service uninstall")

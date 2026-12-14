@@ -485,6 +485,18 @@ const actions = {
     CANCEL + opButton('remove', 'Remove', d.id, d.name, true), true),
   remove: d => run('Removing ' + d.name, d.id, async () => { await post('/api/rm', { target: d.id }); return { text: d.name + ' is removed.' }; }),
   copy: d => navigator.clipboard.writeText(d.id).then(() => toast('Copied. Paste it into a terminal.'), () => toast('Could not copy. Select the command instead.', true)),
+  'ask-self-update': d => sheet(`Brunton ${d.id} is available`, `<p>${d.name ? esc(d.name) + '.' : 'Brunton downloads the new version, checks it and restarts itself. Your apps are not affected.'}</p>
+    ${/^https:\/\//.test(d.notes) ? `<p><a href="${esc(d.notes)}" target="_blank" rel="noopener">See what changed</a></p>` : ''}`,
+    d.name ? CLOSE : CANCEL + opButton('self-update', 'Update Brunton', d.id, '', true), !!d.name),
+  'self-update': d => run('Updating Brunton', null, async () => {
+    await post('/api/self-update', {});
+    for (let i = 0; i < 40; i++) { // it restarts; wait for the new version, then load its page
+      await sleep(500);
+      const v = await fetch(withToken('/api/version'), { cache: 'no-store' }).then(r => r.json()).catch(() => null);
+      if (v?.version === d.id) { location.reload(); return new Promise(() => {}); }
+    }
+    return { failed: true, text: 'Brunton was updated but did not restart. Start it again to use the new version.' };
+  }),
   'ask-autostart': () => offerAutostart(false),
   autostart: () => run('Setting up automatic start', null, async () => {
     await post('/api/service', {});
@@ -566,7 +578,13 @@ if (inApp) api('/api/service').then(st => $('autostart').hidden = !st.supported 
 
 status();
 loadInstalled().then(status);
-api('/api/version').then(v => { $('ver').textContent = 'Brunton ' + v.version; $('date').textContent = 'Released ' + day(v.released); }).catch(() => {});
+// A newer Brunton: say so in the footer.
+function offerUpdate(st) {
+  if (!st.available) return;
+  $('date').innerHTML = `<button class="link" data-op data-act="ask-self-update" data-id="${esc(st.latest)}" data-name="${esc(st.blocked || '')}" data-notes="${esc(st.notes)}">Update to Brunton ${esc(st.latest)}</button>`;
+}
+api('/api/version').then(v => { $('ver').textContent = 'Brunton ' + v.version; $('date').textContent = 'Released ' + day(v.released); })
+  .then(() => api('/api/self-update')).then(offerUpdate).catch(() => {});
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 </script>
 </body>

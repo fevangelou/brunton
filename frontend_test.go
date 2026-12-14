@@ -327,3 +327,17 @@ func TestServicePortComesFromTheInstalledUnit(t *testing.T) {
 		t.Errorf("port = %d %v, want 8080", port, ok)
 	}
 }
+
+func TestTUIOffersBruntonUpdate(t *testing.T) {
+	next, _ := tuiModel{mode: "installed"}.Update(updateState{Available: true, Latest: "9.0"})
+	m := next.(tuiModel)
+	if !strings.Contains(m.View(), "Brunton 9.0 is available") {
+		t.Error("no update notice")
+	}
+	if m = press(m, "b"); m.confirm.kind != "self-update" {
+		t.Errorf("b asks for %q, want self-update", m.confirm.kind)
+	}
+	if m = press(tuiModel{mode: "installed"}, "b"); m.mode != "installed" {
+		t.Error("b must do nothing without an update")
+	}
+}

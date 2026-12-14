@@ -186,6 +186,7 @@ type tuiModel struct {
 	width       int
 	height      int
 	seq         int
+	update      updateState // a newer Brunton, if any
 }
 
 var (
@@ -210,7 +211,7 @@ func cmdTUI() {
 }
 
 func (m tuiModel) Init() tea.Cmd {
-	return tea.Batch(tuiLoadApps, m.spin.Tick)
+	return tea.Batch(tuiLoadApps, m.spin.Tick, func() tea.Msg { return updateStatus(true) })
 }
 
 func (m tuiModel) setStatus(text string, isErr bool) tuiModel {
@@ -223,6 +224,10 @@ func (m tuiModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
+		return m, nil
+
+	case updateState:
+		m.update = msg
 		return m, nil
 
 	case tuiAppsMsg:
@@ -266,6 +271,9 @@ func (m tuiModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				summary = msg.label + ": " + a
 			} else if s, ok := r["status"].(string); ok {
 				summary = msg.label + ": " + s
+				if strings.HasPrefix(msg.label, "Update Brunton") && s == "updated" {
+					summary = "Brunton is updated. Quit and start it again to use the new version."
+				}
 			} else if _, ok := r["removed"]; ok {
 				summary = msg.label + ": removed"
 			}
@@ -331,6 +339,9 @@ func (m tuiModel) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 				args = []string{"update", "--all"}
 			case "rm":
 				args = []string{"rm", c.target}
+			case "self-update":
+				args = []string{"self-update"}
+				m.update = updateState{}
 			}
 			return m, tuiRunAction(c.label, args...)
 		default:
@@ -365,6 +376,15 @@ func (m tuiModel) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			if len(m.apps) > 0 {
 				a := m.apps[m.cursor]
 				m.confirm = tuiConfirm{kind: "update", target: a.ID, label: "Update " + a.Name}
+				m.confirmFrom = "installed"
+				m.mode = "confirm"
+			}
+		case "b":
+			if m.update.Available {
+				if m.update.Blocked != "" {
+					return m.setStatus(m.update.Blocked, true), nil
+				}
+				m.confirm = tuiConfirm{kind: "self-update", label: "Update Brunton to " + m.update.Latest, source: m.update.Notes}
 				m.confirmFrom = "installed"
 				m.mode = "confirm"
 			}
@@ -490,6 +510,9 @@ func (m tuiModel) View() string {
 			} else {
 				b.WriteString("  " + line + "\n")
 			}
+		}
+		if m.update.Available {
+			b.WriteString("\n" + tuiOK.Render("Brunton "+m.update.Latest+" is available · b to update") + "\n")
 		}
 		b.WriteString("\n" + tuiDim.Render("enter details · u update · U update all · x uninstall · / search · q quit"))
 
