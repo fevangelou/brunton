@@ -61,7 +61,13 @@ section.wrap + section.wrap {border-top:2px solid var(--ink);}
 .site-header {position:sticky;top:0;z-index:5;background:var(--paper);}
 .site-header .wrap {display:flex;justify-content:space-between;gap:2rem;padding-block:1rem;font-size:1rem;font-weight:600;}
 .site-header ul {display:flex;gap:1.75rem;overflow-x:auto;scrollbar-width:none;}
-.site-header nav {min-width:0;}
+.site-header nav {flex:1;min-width:0;}
+.brand {align-self:center;flex:none;width:128px;}
+.brand svg {width:128px;}
+.brand .bar {width:128px;height:3px;margin-top:3px;}
+/* hidden while the big logo is on screen, so there is only ever one */
+.js .brand {overflow:hidden;width:0;margin-right:-2rem;opacity:0;visibility:hidden;transition:width .3s cubic-bezier(.2, .8, .2, 1), margin .3s cubic-bezier(.2, .8, .2, 1), opacity .2s, visibility .3s;}
+.js .past-logo .brand {width:128px;margin-right:0;opacity:1;visibility:visible;}
 .site-header li {white-space:nowrap;}
 .site-header nav a {text-decoration:none;}
 .site-header nav a:hover {text-decoration:underline;text-decoration-thickness:3px;}
@@ -178,6 +184,8 @@ td:first-child:not(:last-child) {min-width:12rem;}
 }
 @media (max-width: 600px) {
     body {font-size:1.0625rem;}
+    .site-header .wrap {gap:1.25rem;}
+    .js .brand {margin-right:-1.25rem;}
     .wrap {width:calc(100% - 2rem);}
     .families,
     .stills {grid-template-columns:minmax(0, 1fr);}
@@ -193,4 +201,5 @@ td:first-child:not(:last-child) {min-width:12rem;}
 @media (prefers-reduced-motion: reduce) {
     html {scroll-behavior:auto;}
     .lockup .bar {animation:none;}
+    .js .brand {transition:none;}
 }

@@ -2,6 +2,10 @@
     document.documentElement.classList.add('js');
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+    /* ---------- The header gets the logo once the big one is out of view ---------- */
+    new IntersectionObserver(([e]) => document.querySelector('.site-header').classList.toggle('past-logo', !e.isIntersecting), { rootMargin: '-56px 0px 0px' })
+        .observe(document.querySelector('.lockup .wordmark'));
+
     /* ---------- Copy buttons ---------- */
     document.querySelectorAll('.copy').forEach((b) => b.addEventListener('click', async () => {
         const pre = b.previousElementSibling;

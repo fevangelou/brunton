@@ -14,6 +14,12 @@ for (const [width, scheme] of [[1440, 'light'], [1024, 'dark'], [768, 'light'], 
   await sleep(800);
   check(`${width}px ${scheme}: nothing sticks out`, await page.js('document.documentElement.scrollWidth <= innerWidth'));
   check(`${width}px ${scheme}: every file loads`, !missing.length && await page.js('[...document.images].every(i => i.naturalWidth)'));
+  const brand = `getComputedStyle(document.querySelector('.brand')).visibility === 'visible'`;
+  const before = await page.js(brand);
+  await page.js(`document.documentElement.style.scrollBehavior = 'auto'; document.querySelector('#usage').scrollIntoView()`);
+  await sleep(700);
+  check(`${width}px ${scheme}: header logo appears only after the big one is gone`, !before && await page.js(brand + ' && document.documentElement.scrollWidth <= innerWidth'));
+  await page.js('scrollTo(0, 0)');
   if (width === 1440) {
     const anchors = await page.js(`[...document.querySelectorAll('a[href^="#"]')].map(a => a.hash.slice(1)).filter(id => !document.getElementById(id)).join()`);
     check('section links lead somewhere ' + anchors, !anchors);
