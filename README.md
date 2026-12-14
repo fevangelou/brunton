@@ -1,339 +1,372 @@
-<h1 align="center">
+<p>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo/svg/brunton-full-color-white.svg">
-    <img src="docs/images/logo/svg/brunton-full-color.svg" alt="Brunton: install anything. no root. cli / tui / web" width="640">
+    <img alt="Brunton: install anything. no root. cli / tui / web" src="docs/images/logo/svg/brunton-full-color.svg" width="800">
   </picture>
-</h1>
+</p>
 
-Install AppImages and portable app bundles (tar.gz, zip, tar.xz — like
-Google's Antigravity or Android Studio) as proper Linux desktop applications.
-One command, no root.
+# Brunton
+
+**Latest Version:** **v1.0**, released on December 14, 2026 ([CHANGELOG](CHANGELOG.md))
+
+Install AppImages and portable app bundles as proper **Linux** desktop apps, with one command and no root. Give **Brunton** a file, a link or just a name, and the app gets its menu entry, icon and terminal command, and can be updated or removed cleanly.
+
+**Brunton** ships as a single static binary with three faces: a **command line**, a **terminal UI** and a **web UI** you can install as a desktop app. It handles **AppImage**, **tar.gz**, **tar.xz** and **zip**, and searches about 15,000 apps across three catalogs.
 
 ```bash
-brunton ~/Downloads/Paradev-x86_64.AppImage
-brunton add https://storage.googleapis.com/antigravity-public/antigravity-hub/2.40.0-5902526466359296/linux-x64/Antigravity.tar.gz
+brunton ~/Downloads/Some-App-x86_64.AppImage      # a file you downloaded
+brunton add https://example.com/Some-App.tar.gz   # a link
+brunton add obsidian                              # a name from the catalogs
 ```
 
-That's it. The app gets:
+---
 
-- an **application menu entry** (with icon, comment, categories, actions),
-- **icons** in all shipped sizes, installed into your hicolor icon theme,
-- **MIME / URL-scheme handler registration** (e.g. `paradev://` links),
-- a **terminal launcher** in `~/.local/bin` (e.g. `paradev`).
+## Quick Install (Linux)
 
-Everything is installed per-user under `~/.local/share` — no `sudo`, no system
-files touched. Works on Ubuntu/Debian and any other distro with a
-freedesktop.org-compliant desktop (GNOME, KDE, XFCE, …).
+Download the static binary for your computer into `~/.local/bin`. No `sudo` needed:
 
-See **[CLI-GUIDE.md](CLI-GUIDE.md)** for the full command reference.
+### Intel / AMD (`x86_64`)
+```bash
+mkdir -p ~/.local/bin && curl -fsSL -o ~/.local/bin/brunton https://github.com/fevangelou/brunton/releases/latest/download/brunton-linux-amd64 && chmod +x ~/.local/bin/brunton
+```
+
+### ARM (`aarch64` / `arm64`)
+```bash
+mkdir -p ~/.local/bin && curl -fsSL -o ~/.local/bin/brunton https://github.com/fevangelou/brunton/releases/latest/download/brunton-linux-arm64 && chmod +x ~/.local/bin/brunton
+```
+
+Then run it the way you like:
+```bash
+brunton --help    # command line
+brunton ui        # terminal UI
+brunton gui       # web UI, opens in your browser
+```
+
+If your shell says `brunton: command not found`, log out and back in. Many distributions add `~/.local/bin` to your `PATH` at login, once the folder exists. If yours does not, add `export PATH="$HOME/.local/bin:$PATH"` to your shell's startup file.
+
+### Keeping Brunton up to date
+```bash
+brunton self-update
+```
+This downloads the latest release, verifies its SHA-256 checksum, makes sure it runs, and only then replaces the old binary. The web UI and the terminal UI tell you when a new version is out and can update it for you.
+
+*(To build from source with Go 1.24.2+: `git clone https://github.com/fevangelou/brunton && cd brunton && make`.)*
+
+---
+
+## Why Brunton?
+
+An AppImage is a great way to ship an app and an awkward way to own one. It sits in `~/Downloads` with no icon and no menu entry, `myapp://` links don't open it, and updating means hunting for the next file. Apps shipped as plain archives, like Android Studio, are worse: you unpack them, find the launcher and write the desktop entry yourself.
+
+**Brunton** solves this with:
+- **Real desktop integration:** menu entry, icons in every size the app ships, link and file type handlers, and a command in `~/.local/bin`.
+- **No root, ever:** everything lives in your home folder. No system files are touched, and removing an app leaves nothing behind except your own settings.
+- **More than AppImages:** `tar.gz`, `tar.xz` and `zip` bundles get the same treatment, even when they ship no icon or desktop entry of their own.
+- **Updates that make sense:** Brunton works out how each app updates (by itself, through Brunton, or by hand), and can update everything at once.
+- **Zero runtime dependencies:** a single static Go binary that runs on any Linux distribution.
+
+---
+
+## Supported Linux Distributions
+
+<table>
+  <tr>
+    <td align="center" width="150">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/ubuntu-white.svg"><img src="docs/images/distros/ubuntu.svg" width="48" height="48" alt="Ubuntu"></picture><br>
+      <strong>Ubuntu</strong>
+    </td>
+    <td align="center" width="150">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/debian-white.svg"><img src="docs/images/distros/debian.svg" width="48" height="48" alt="Debian"></picture><br>
+      <strong>Debian</strong>
+    </td>
+    <td align="center" width="150">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/linuxmint-white.svg"><img src="docs/images/distros/linuxmint.svg" width="48" height="48" alt="Linux Mint"></picture><br>
+      <strong>Linux Mint</strong>
+    </td>
+    <td align="center" width="150">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/popos-white.svg"><img src="docs/images/distros/popos.svg" width="48" height="48" alt="Pop!_OS"></picture><br>
+      <strong>Pop!_OS</strong>
+    </td>
+    <td align="center" width="150">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/zorin-white.svg"><img src="docs/images/distros/zorin.svg" width="48" height="48" alt="Zorin OS"></picture><br>
+      <strong>Zorin OS</strong>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="150">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/elementary-white.svg"><img src="docs/images/distros/elementary.svg" width="48" height="48" alt="elementary OS"></picture><br>
+      <strong>elementary OS</strong>
+    </td>
+    <td align="center" width="150">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/kdeneon-white.svg"><img src="docs/images/distros/kdeneon.svg" width="48" height="48" alt="KDE neon"></picture><br>
+      <strong>KDE neon</strong>
+    </td>
+    <td align="center" width="150">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/mxlinux-white.svg"><img src="docs/images/distros/mxlinux.svg" width="48" height="48" alt="MX Linux"></picture><br>
+      <strong>MX Linux</strong>
+    </td>
+    <td align="center" width="150">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/deepin-white.svg"><img src="docs/images/distros/deepin.svg" width="48" height="48" alt="deepin"></picture><br>
+      <strong>deepin</strong>
+    </td>
+    <td align="center" width="150">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/fedora-white.svg"><img src="docs/images/distros/fedora.svg" width="48" height="48" alt="Fedora"></picture><br>
+      <strong>Fedora</strong>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="150">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/redhat-white.svg"><img src="docs/images/distros/redhat.svg" width="48" height="48" alt="RHEL"></picture><br>
+      <strong>RHEL</strong>
+    </td>
+    <td align="center" width="150">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/rockylinux-white.svg"><img src="docs/images/distros/rockylinux.svg" width="48" height="48" alt="Rocky Linux"></picture><br>
+      <strong>Rocky Linux</strong>
+    </td>
+    <td align="center" width="150">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/almalinux-white.svg"><img src="docs/images/distros/almalinux.svg" width="48" height="48" alt="AlmaLinux"></picture><br>
+      <strong>AlmaLinux</strong>
+    </td>
+    <td align="center" width="150">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/centos-white.svg"><img src="docs/images/distros/centos.svg" width="48" height="48" alt="CentOS Stream"></picture><br>
+      <strong>CentOS Stream</strong>
+    </td>
+    <td align="center" width="150">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/opensuse-white.svg"><img src="docs/images/distros/opensuse.svg" width="48" height="48" alt="openSUSE"></picture><br>
+      <strong>openSUSE</strong>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="150">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/archlinux-white.svg"><img src="docs/images/distros/archlinux.svg" width="48" height="48" alt="Arch Linux"></picture><br>
+      <strong>Arch Linux</strong>
+    </td>
+    <td align="center" width="150">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/manjaro-white.svg"><img src="docs/images/distros/manjaro.svg" width="48" height="48" alt="Manjaro"></picture><br>
+      <strong>Manjaro</strong>
+    </td>
+    <td align="center" width="150">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/endeavouros-white.svg"><img src="docs/images/distros/endeavouros.svg" width="48" height="48" alt="EndeavourOS"></picture><br>
+      <strong>EndeavourOS</strong>
+    </td>
+    <td align="center" width="150">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/garudalinux-white.svg"><img src="docs/images/distros/garudalinux.svg" width="48" height="48" alt="Garuda Linux"></picture><br>
+      <strong>Garuda Linux</strong>
+    </td>
+    <td align="center" width="150">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/cachyos-white.svg"><img src="docs/images/distros/cachyos.svg" width="48" height="48" alt="CachyOS"></picture><br>
+      <strong>CachyOS</strong>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="150">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/omarchy-white.svg"><img src="docs/images/distros/omarchy.svg" width="48" height="48" alt="Omarchy"></picture><br>
+      <strong>Omarchy</strong>
+    </td>
+    <td align="center" width="150">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/steamdeck-white.svg"><img src="docs/images/distros/steamdeck.svg" width="48" height="48" alt="SteamOS"></picture><br>
+      <strong>SteamOS</strong>
+    </td>
+    <td align="center" width="150">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/voidlinux-white.svg"><img src="docs/images/distros/voidlinux.svg" width="48" height="48" alt="Void Linux"></picture><br>
+      <strong>Void Linux</strong>
+    </td>
+    <td align="center" width="150">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/gentoo-white.svg"><img src="docs/images/distros/gentoo.svg" width="48" height="48" alt="Gentoo"></picture><br>
+      <strong>Gentoo</strong>
+    </td>
+    <td align="center" width="150">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/distros/slackware-white.svg"><img src="docs/images/distros/slackware.svg" width="48" height="48" alt="Slackware"></picture><br>
+      <strong>Slackware</strong>
+    </td>
+  </tr>
+</table>
+
+Brunton relies only on [freedesktop.org](https://www.freedesktop.org) standards, not on any distribution's tools. It is developed and tested on Ubuntu; the others follow the same standards, and [reports](https://github.com/fevangelou/brunton/issues) are welcome.
+
+**Desktops:** GNOME, KDE Plasma, XFCE, Cinnamon, MATE, LXQt, LXDE, Budgie, Pantheon and Deepin, on Wayland or X11. Tiling window managers such as Hyprland, Sway and i3 work too: launchers like Walker, rofi, wofi and fuzzel pick up the menu entries, and dmenu finds the commands.
+
+See [Requirements](#requirements) for notes on Alpine, NixOS and FUSE.
+
+---
+
+## Features
+
+### What it installs
+| Format | What you get |
+| :--- | :--- |
+| **AppImage** (type 1 and 2) | The app as a single file, with its own icons, menu entry and link handlers |
+| **tar.gz**, **tar.xz**, **zip** | The unpacked app. Brunton finds its launcher, name, version and icon, and writes a menu entry if there is none |
+| **Command-line tools and SDKs** (Google catalog) | The files, with their commands linked in `~/.local/bin` |
+
+### Where it finds apps
+| Catalog | Apps | What it is |
+| :--- | :--- | :--- |
+| `official` | ~4,900 | [appimage.github.io](https://appimage.github.io): AppImages from their own developers, checked automatically |
+| `google` | 10 | Built into Brunton: Google's portable Linux downloads, always resolved to the latest version |
+| `am` | ~10,500 | [AM](https://github.com/ivan-hc/AM), the community database behind [Portable Linux Apps](https://portable-linux-apps.github.io). Builds may be unofficial, and are labeled as such |
+
+The `google` catalog has Antigravity, Antigravity IDE, Android Studio, Chrome for Testing, Chromium, Flutter, the Dart SDK, Android platform tools (`adb`, `fastboot`), Android command-line tools and the Google Cloud SDK.
+
+When the same name is in several catalogs, choose one with `am:android-studio` or `--source=google`. Before installing by name, Brunton shows the app's details and the exact download link, and asks first.
+
+### Three ways to use it
+- **Command line:** every feature, with `--json` output for scripts.
+- **Terminal UI** (`brunton ui`): browse, search, install, update and remove with the keyboard, also over SSH.
+- **Web UI** (`brunton gui`): the same in your browser, following your light or dark theme. Install it as a desktop app from its footer, and let Brunton start at login so it is always ready.
+
+### Safe by design
+- Downloads are fingerprinted with SHA-256, so identical files are never reinstalled by accident.
+- Archives are unpacked with guards against files or links that try to escape their folder.
+- Community install scripts are only read for their download link, never run.
+- The web UI answers only to your own computer, and needs a private token.
+- New versions replace old ones in one step, so a failed download never leaves you with a broken app.
+
+---
+
+## How Apps Are Updated
+
+`brunton ls` shows how each app gets new versions:
+
+| `UPDATE` | Meaning |
+| :--- | :--- |
+| `self` | The app has its own updater (e.g. `electron-updater`) |
+| `zsync` | The app supports delta updates through [AppImageUpdate](https://github.com/AppImageCommunity/AppImageUpdate) |
+| `manual` | No updater found inside the app |
+
+Whatever the value, `brunton update <app>` can fetch a new version for any app installed from a link or a catalog. It looks for the latest GitHub release, the vendor's download page, the app's catalog entry or its update feed. If a check fails, Brunton says so instead of claiming the app is current.
+
+```bash
+brunton update obsidian                    # one app
+brunton update --all                       # everything, with a summary at the end
+brunton add ~/Downloads/App-2.0.AppImage   # or bring a newer file yourself
+```
+
+A newer file of an installed app replaces it in place: same menu entry, same command, your settings untouched.
+
+---
 
 ## Requirements
 
-**None.** Brunton is a single statically linked Go binary — no runtime
-dependencies, works on any x86-64 Linux.
+- **Linux** on `x86_64` (`amd64`) or `arm64` (`aarch64`). The `arm64` build is cross-compiled and has had less testing.
+- **Runtime dependencies:** none. `update-desktop-database`, `gtk-update-icon-cache` and `desktop-file-validate` are used if present, and most desktops have them. `tar.xz` files need `tar` and `xz`.
+- **Running AppImages** may need `libfuse2` on your system. Installing them with Brunton does not.
+- **Alpine (musl):** Brunton runs, but most AppImages need a glibc compatibility layer.
+- **NixOS:** Brunton runs, but AppImages need `programs.appimage.enable`.
+- **Starting at login** (`brunton service`) needs systemd.
 
-Optional helpers, used if present: `desktop-file-validate`,
-`update-desktop-database`, `gtk-update-icon-cache` (packages
-`desktop-file-utils` / `libgtk-3-bin`; usually already installed on Ubuntu).
+---
 
-## Compatibility
+## Usage Guide
 
-Brunton only relies on freedesktop.org standards (XDG base directories,
-desktop-entry spec, hicolor icon theme) and the AppImage's own bundled
-runtime for extraction — no distro-specific tooling. The binary itself is
-static and runs on any Linux of its architecture.
+The [CLI guide](CLI-GUIDE.md) covers every command in detail.
 
-**Linux families** (glibc-based):
+### Commands
+| Command | What it does |
+| :--- | :--- |
+| `brunton <file>` | Install a local file (short for `add`) |
+| `brunton add <file, link or name>` | Install from a file, a link or a catalog. Also `install` |
+| `brunton search <query>` | Search the catalogs |
+| `brunton ls` | List installed apps and how they update. Also `list` |
+| `brunton info <app>` | Everything about an installed app, or a catalog entry and its source. Also `show` |
+| `brunton update <app>` | Update one app. Also `upgrade` |
+| `brunton update --all` | Update every app |
+| `brunton rm <app>` | Remove an app, keeping your settings. Also `remove`, `del`, `delete`, `uninstall` |
+| `brunton refresh` | Refresh the catalogs now (they refresh daily). Also `sync` |
+| `brunton ui` | Open the terminal UI |
+| `brunton gui` | Open the web UI at `http://127.0.0.1:9999` |
+| `brunton service <action>` | Run the web UI in the background: `install`, `restart`, `status`, `uninstall` |
+| `brunton self-update` | Update Brunton itself |
+| `brunton self-uninstall` | Remove Brunton itself, keeping your apps |
 
-| Family | Status |
-|--------|--------|
-| Debian / Ubuntu + derivatives (Mint, Pop!_OS, elementary, Zorin, KDE neon, …) | Primary target, tested |
-| Fedora / RHEL / Rocky / Alma / CentOS Stream | Supported (same standards) |
-| Arch / Manjaro / EndeavourOS / CachyOS / Omarchy | Supported |
-| openSUSE (Leap / Tumbleweed) | Supported |
-| Void / Gentoo / Slackware | Supported |
-| Immutable distros (Fedora Silverblue/Kinoite, SteamOS) | Supported — user-level install needs no system writes |
+### Options
+| Option | Description |
+| :--- | :--- |
+| `--yes` | Don't ask before installing by name |
+| `--force` | Reinstall even if the same file is already installed |
+| `--source <catalog>` | Use one catalog: `official`, `google` or `am` |
+| `--refresh` | Refresh the catalogs before searching |
+| `--check` | With `self-update`: only check for a new version |
+| `--port <number>` | Port for `gui` and `service install` (default: `9999`) |
+| `--no-open` | With `gui`: don't open a browser |
+| `--json` | Machine-readable output |
+| `--version`, `--help` | Show the version or the help |
 
-Caveats:
+### Terminal UI keys
+| Key | Action |
+| :--- | :--- |
+| `↑`/`↓` or `j`/`k` | Move |
+| `Enter` | Show details |
+| `/` | Search the catalogs |
+| `i` | Install (in an app's details) |
+| `u` / `U` | Update the selected app / all apps |
+| `x` | Remove |
+| `b` | Update Brunton, when a new version is out |
+| `Ctrl+R` | Refresh the catalogs (in search) |
+| `Esc` / `q` | Back / quit |
 
-- **Alpine / musl**: Brunton runs (static), but AppImage runtimes and most
-  AppImage apps are glibc-linked and won't run without a glibc compatibility
-  layer — not a supported target for the apps themselves.
-- **NixOS**: Brunton runs, but AppImages need `programs.appimage.enable`
-  (binfmt/appimage-run) to execute.
-- **Running** an installed AppImage may require `libfuse2` (type-2 images
-  mount via FUSE). Installation itself never needs FUSE. On systems without
-  it, apps that support `--appimage-extract-and-run` still work.
+### Environment variables
+| Variable | Description |
+| :--- | :--- |
+| `GITHUB_TOKEN` | Raises GitHub's limit on release checks. `GH_TOKEN` works too |
+| `BRUNTON_NO_UPDATE_CHECK` | Set to `1` to stop the daily check for new Brunton versions |
+| `NO_COLOR` | Turns off colors |
 
-**Desktop environments:**
+### Where things go
+| What | Where |
+| :--- | :--- |
+| Apps and their records | `~/.local/share/brunton/<app>/` |
+| Menu entries | `~/.local/share/applications/` |
+| Icons | `~/.local/share/icons/hicolor/` |
+| Commands | `~/.local/bin/` |
+| Catalog cache | `~/.cache/brunton/` |
+| Web UI token | `~/.config/brunton/` |
 
-- **GNOME** (tested, Wayland and X11), **KDE Plasma**, **XFCE**, **Cinnamon**,
-  **MATE**, **LXQt / LXDE**, **Budgie**, **Pantheon**, **Deepin/DDE** — all
-  read the same `.desktop`/hicolor/MIME mechanisms Brunton writes.
-- **Tiling WMs** (i3, sway, Hyprland, …): `.desktop`-aware launchers
-  (rofi, wofi, fuzzel, walker, …) pick up the menu entry; PATH-based
-  launchers (dmenu, …) pick up the `~/.local/bin/<id>` symlink.
-  **Omarchy** (Arch + Hyprland) works out of the box: its Walker launcher
-  (and the newer Quickshell-based shell) indexes
-  `~/.local/share/applications/` and honors desktop-entry `Exec`/`Icon`.
-- **Headless / no DE**: installation and the terminal launcher still work;
-  menu entries and icons are simply unused.
-
-## Install Brunton itself
-
-Copy or symlink the binary into your `PATH`:
-
+### Removing Brunton
 ```bash
-ln -sf "$PWD/brunton" ~/.local/bin/brunton
-```
-
-(Ensure `~/.local/bin` is in your `PATH` — Ubuntu does this by default via
-`~/.profile` once the directory exists; log out/in if it was just created.)
-
-## Building from source
-
-Requires Go 1.24.2+ (build-time only):
-
-```bash
-make            # or: CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o brunton .
-make test       # go vet + unit tests
-make install    # symlink into ~/.local/bin
-```
-
-Cross-compile for other architectures, e.g. ARM64:
-
-```bash
-GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o brunton-arm64 .
-```
-
-## Usage
-
-```text
-brunton <file.AppImage>      install a local file (shortcut for add)
-brunton add <file|URL|[hub:]name>  install from a file, URL, or catalog name
-    aliases: install
-brunton search <query>       search app catalogs (official + google + am)
-brunton ls                   list installed apps and how they update
-    aliases: list
-brunton info <app>           details: installed app, or catalog entry + source
-    aliases: show
-brunton rm <app>             uninstall an app (keeps user settings)
-    aliases: remove, del, delete, uninstall
-brunton update <app>         update from the recorded or re-resolved source
-    aliases: upgrade
-brunton update --all         update every installed app
-brunton refresh              force-refresh the catalog caches
-    aliases: sync
-brunton ui                   interactive terminal UI (browse, install, update)
-brunton gui                  web GUI/PWA at 127.0.0.1:9999 (installable standalone)
-brunton service install      user systemd service for the GUI (also: restart, status, uninstall)
-brunton self-uninstall       remove Brunton itself (keeps installed apps)
-brunton --force …            reinstall even if the identical file is installed
-brunton --yes                skip confirmation when installing by catalog name
-brunton --refresh            force-refresh cached catalogs (search)
-brunton --source=HUB         pick a hub: official, google, am (add/info/search)
-brunton --version | --help
-```
-
-`<app>` matches an installed app by **id or name**, case-insensitive
-(`brunton info Paradev` and `brunton info paradev` both work).
-
-Examples:
-
-```bash
-brunton ~/Downloads/Paradev-x86_64.AppImage          # local install
-brunton add https://example.com/app.AppImage         # download + install
-brunton search obsidian                              # find apps in catalogs
-brunton add obsidian                                 # details + confirm + install
-brunton add am:android-studio                        # from a specific hub
-brunton add android-studio --source=google           # equivalent flag form
-brunton ls                                           # see UPDATE column
-brunton info paradev                                 # feed URL, sha256, paths…
-brunton update paradev                               # re-fetch recorded URL
-brunton rm paradev                                   # uninstall
-```
-
-Installing from a URL (or by catalog name) records the source, so `brunton
-update <app>` can re-fetch it later. Re-downloading the identical file is a
-no-op (content is SHA-256 verified).
-
-### App catalogs
-
-`brunton search` / `info` / `add <name>` use three catalogs:
-
-- **official** — [appimage.github.io](https://appimage.github.io): ~5,000
-  community-curated, automated-tested AppImages, linking to the authors'
-  own GitHub/download releases. Cached 24h in `~/.cache/brunton/`.
-- **google** — a **built-in, Brunton-curated catalog of Google products**
-  shipped as portable Linux archives, each with a verified "latest version"
-  resolution mechanism (no cache needed):
-
-  | Entry | What it is | Format |
-  |-------|-----------|--------|
-  | `antigravity` | Antigravity agentic desktop app | tar.gz |
-  | `antigravity-ide` | Antigravity IDE (AI-first code editor) | tar.gz |
-  | `android-studio` | Official Android IDE (x64) | tar.gz |
-  | `chrome-for-testing` | Stable-channel Chrome for automation | zip |
-  | `chromium` | Chromium snapshot builds (x64) | zip |
-  | `flutter` | Flutter SDK (CLI) | tar.xz |
-  | `dart-sdk` | Dart SDK (CLI) | zip |
-  | `android-platform-tools` | adb + fastboot (CLI) | zip |
-  | `android-cmdline-tools` | sdkmanager + avdmanager (CLI) | zip |
-  | `google-cloud-sdk` | gcloud + gsutil + bq (CLI) | tar.gz |
-
-  CLI/SDK entries install files + `~/.local/bin` symlinks only — no menu
-  entries or icons. `brunton update <name>` re-resolves the latest version.
-- **am** — the [AM database](https://github.com/ivan-hc/AM) behind
-  [Portable Linux Apps](https://portable-linux-apps.github.io): ~10,500
-  AppImages, the largest collection — but builds may be unofficial, so
-  results are clearly labeled. Cached 24h.
-
-Installing by name always shows the app's full details and exact source
-URL, then asks for confirmation (`--yes` to skip). GitHub-hosted apps are
-resolved to the latest release's architecture-matching `.AppImage` asset;
-AM install scripts are read for their source declaration, never executed.
-Set `GITHUB_TOKEN` to raise the GitHub API rate limit. See
-[CLI-GUIDE.md](CLI-GUIDE.md#app-catalogs) for details.
-
-### Supported formats
-
-- **AppImage** (type 1 and type 2) — installed as a single executable file.
-- **tar.gz bundles** — the way Google ships Linux apps (Antigravity, Android
-  Studio, …) and many other vendors. Brunton extracts the archive safely
-  (pure Go, path-traversal-guarded), detects the launcher (root binary like
-  `antigravity`, or `bin/*.sh` like Android Studio's `studio.sh`), reads
-  metadata (`product-info.json`, `product.json`, asar `package.json`),
-  extracts the icon, and generates a desktop entry if none is bundled.
-  Electron bundles keep their sandbox where the kernel allows it; on
-  systems where AppArmor blocks unprivileged user namespaces (stock
-  Ubuntu 24.04+), the generated launcher sets `ELECTRON_DISABLE_SANDBOX=1`
-  automatically.
-- **zip bundles** (Chrome for Testing, Chromium, Dart SDK, Android tools) —
-  same treatment, pure-Go extraction.
-- **tar.xz bundles** (Flutter SDK) — extracted via the system `tar` with xz
-  support (optional helper, present on most distros), then sanitized.
-- **CLI/SDK archives** from the google catalog install files + terminal
-  launchers only (no desktop integration).
-
-All formats get the same treatment: menu entry, icons, MIME handlers where
-declared, terminal launcher, update detection, and in-place upgrades.
-
-### What happens under the hood
-
-The pipeline is the same for every medium — only the unpacking and payload
-placement differ:
-
-1. **Identify the medium by content**, not extension: AppImage (type 1
-   ISO9660 / type 2 ELF magic), tar.gz, zip or tar.xz.
-2. **Fetch it** — local file, or download with progress display. URL
-   installs record their source for later updates.
-3. **Unpack safely**:
-   - *AppImage*: the runtime's own `--appimage-extract` (no FUSE needed).
-   - *tar.gz / zip*: pure-Go extraction, guarded against path traversal,
-     escaping symlinks and decompression bombs (8 GB cap).
-   - *tar.xz*: system `tar` (optional helper), then sanitized.
-4. **Read the app's metadata**:
-   - *AppImage*: the embedded `.desktop` file and icon set.
-   - *Archives*: `product-info.json` (IntelliJ / Android Studio),
-     `product.json` (VS Code-style) or asar `package.json` for name/version;
-     launcher detection (root binary like `antigravity`, or `bin/*.sh` like
-     `studio.sh`); icon discovery — including extraction from inside
-     `app.asar`; a bundled `.desktop` file when present.
-5. **Place the payload atomically** in `~/.local/share/brunton/<id>/`:
-   AppImages as a single executable, archives as an `app/` tree
-   (cross-device-safe). Legacy pre-release `appimages/` installs migrate
-   automatically.
-6. **Integrate with the desktop**: a rewritten or generated `.desktop`
-   entry (including action groups), icons in all shipped sizes plus an
-   icon-cache rebuild (a stale cache can hide new icons), and a
-   `~/.local/bin/<id>` launcher. CLI/SDK archives get bin symlinks only —
-   no menu entries or icons.
-7. **Refresh** the desktop/MIME database.
-8. **Detect the update mechanism** (see below).
-9. **Record metadata** — version, SHA-256, source path/URL, catalog
-   provenance, update info — in `brunton.json` inside the app's directory.
-
-The app id is derived from the app's name (e.g. `Paradev` → `paradev`) and
-stays stable across upgrades.
-
-## Updating installed apps
-
-`brunton ls` shows an **UPDATE** column telling you how each app stays
-current:
-
-| Value    | Meaning                                                        |
-|----------|----------------------------------------------------------------|
-| `self`   | Built-in updater (e.g. `electron-updater`); the app updates itself |
-| `zsync`  | Embedded update info; supports delta updates via AppImageUpdate |
-| `manual` | No updater detected; re-fetch a newer build and re-install      |
-
-Brunton detects this at install time by inspecting the installed app's
-contents (AppImage or extracted archive):
-
-- **`self`** — for Electron apps, it reads `app-update.yml` (standard
-  electron-builder layout) or, for bundled builds, scans the main JS bundle
-  for updater markers and reads the GitHub repo from `package.json`. It
-  records the provider, owner/repo and feed URL (shown by `brunton info`).
-- **`zsync`** — reads the `.upd_info` ELF section.
-- **`manual`** — neither present.
-
-### 1. The app updates itself (`self`, e.g. Paradev)
-
-Paradev uses `electron-updater` with its GitHub releases feed and checks for
-updates on launch. This works with Brunton installs because the AppImage
-lives in a **user-writable** location and is launched **directly** (the
-runtime sets `$APPIMAGE`, which the updater uses to replace the file in
-place). Nothing to do. Note that after a self-update, Brunton's recorded
-SHA-256 refers to the old file; re-installing that old file would downgrade.
-For **tar/zip bundles**, built-in Linux updaters generally target AppImage
-installs — use `brunton update` instead.
-
-### 2. Re-fetch / re-resolve the source (`brunton update <app>`)
-
-`brunton update` first tries to discover the newest source — Google
-Antigravity-family URLs are re-resolved from the official download page,
-GitHub release URLs from the latest release, catalog installs re-resolve
-their entry, and generic electron-updater feeds are checked for a
-`latest-linux.yml` manifest — then falls back to re-fetching the recorded
-URL. If a check fails (e.g. GitHub's rate limit), Brunton says so instead of
-reporting the app as current. Newer content upgrades in place; identical content is a no-op.
-
-### 3. Re-install a newer local file (universal fallback)
-
-```bash
-brunton add ~/Downloads/App-2.0.AppImage       # newer AppImage, same app
-brunton add ~/Downloads/App-2.0.tar.gz         # newer archive build, same app
-```
-
-Brunton recognises the already-installed app (by id, embedded desktop id,
-or content hash) and **upgrades it in place**: same menu entry, icon and
-launcher, atomic replacement of the binary or app tree. User settings
-(`~/.config/<app>`, …) are untouched. Identical file → no-op.
-
-### 4. AppImageUpdate / zsync (only if the vendor supports it)
-
-AppImages can embed a `zsync|<url>` string enabling bandwidth-saving delta
-updates via [AppImageUpdate](https://github.com/AppImageCommunity/AppImageUpdate).
-Paradev's `.upd_info` is empty, so this route is unavailable for it.
-
-## Uninstall
-
-```bash
-brunton rm paradev        # aliases: remove / del / delete / uninstall
-```
-
-Removes the app files (AppImage or extracted tree), menu entry, icons and
-launcher(s). User settings are left alone.
-
-To remove **Brunton itself** (keeping your installed apps working):
-
-```bash
+brunton service uninstall   # only if you set it to start at login
 brunton self-uninstall
 ```
+The apps you installed stay and keep working.
 
-### Web GUI, PWA and user service
+---
 
-`brunton gui` serves a local web app (127.0.0.1:9999 by default, `--port N`
-to change) that installs as a standalone-window PWA from Chrome/Edge/Brave.
-`brunton service install` keeps it running as a user-scoped systemd service
-(no root). See [CLI-GUIDE.md](CLI-GUIDE.md) for the security model.
+## Feedback & Issues
+
+Found a bug, have an idea, or an app that won't install? Please use the repository's [GitHub Issues](https://github.com/fevangelou/brunton/issues) for all feedback, bug reports, feature requests and questions. Search the [existing issues](https://github.com/fevangelou/brunton/issues?q=is%3Aissue) first; if yours is already there, add your details or a 👍 to it.
+
+A good bug report includes:
+- Your Linux distribution and version, desktop environment, architecture (`x86_64` / `arm64`), and the output of `brunton --version`.
+- The app you were installing, with its download link or catalog name.
+- The command you ran and its full output, or a screenshot if it happened in the terminal UI or the web UI.
+- What you expected and what happened instead.
+
+[Open a new issue](https://github.com/fevangelou/brunton/issues/new)
+
+---
+
+## Third-Party Software
+
+**Brunton** is built in pure Go (`CGO_ENABLED=0`). Everything except the terminal UI uses only Go's standard library. It includes:
+
+- **Terminal UI:**
+  - [charmbracelet/bubbletea](https://github.com/charmbracelet/bubbletea): Elm-architecture terminal UI framework
+  - [charmbracelet/bubbles](https://github.com/charmbracelet/bubbles): text input and spinner components
+  - [charmbracelet/lipgloss](https://github.com/charmbracelet/lipgloss): terminal styling and layout
+- **Web UI fonts** ([SIL Open Font License](web/fonts)):
+  - [Archivo](https://github.com/Omnibus-Type/Archivo)
+  - [IBM Plex Mono](https://github.com/IBM/plex)
+
+The distribution logos on this page come from [Simple Icons](https://simpleicons.org). All product names and logos belong to their owners.
+
+---
+
+## License
+
+Brunton is released under the [GNU General Public License v3.0 (GPL-3.0)](LICENSE).
+
+## Credits
+
+Made by [Nuevvo](https://nuevvo.com). Follow Nuevvo on [X](https://x.com/nuevvo) and [Facebook](https://www.facebook.com/nuevvo).
+
+Copyright © 2010 - 2026 Nuevvo Webware P.C.

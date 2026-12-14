@@ -1,0 +1,78 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # A tag that doesn't match would make every client offer the same update forever
+      - name: Check that the tag matches the version in main.go
+        run: |
+          VERSION="$(grep -E '^const version = ' main.go | cut -d'"' -f2)"
+          if [ "${GITHUB_REF_NAME#v}" != "$VERSION" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match version ${VERSION} in main.go"
+            exit 1
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.26"
+
+      - name: Run tests
+        run: make test
+
+      - name: Build static binaries
+        run: make dist
+
+      - name: Extract release notes
+        run: |
+          awk -v ver="## v${VERSION}" '
+            $0 ~ "^" ver "([[:space:]]|$)" { in_sec=1; next }
+            in_sec && /^## v/ { exit }
+            in_sec { print }
+          ' CHANGELOG.md > RELEASE_NOTES.md
+          test -s RELEASE_NOTES.md
+
+      - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --verify-tag --latest \
+            --title "v${VERSION}" --notes-file RELEASE_NOTES.md dist/*
+
+      # After the release exists, so clients never see a version they cannot download
+      - name: Announce it to installed copies (docs/updates/latest.json)
+        run: |
+          BASE="https://github.com/${GITHUB_REPOSITORY}/releases"
+          sha() { sha256sum "dist/brunton-linux-$1" | cut -d' ' -f1; }
+          jq -n --arg v "$VERSION" --arg d "$(date -u +%F)" --arg base "$BASE" \
+            --arg amd "$(sha amd64)" --arg arm "$(sha arm64)" '{
+              version: $v, release_date: $d, url: "\($base)/tag/v\($v)",
+              assets: {
+                "linux-amd64": "\($base)/download/v\($v)/brunton-linux-amd64",
+                "linux-arm64": "\($base)/download/v\($v)/brunton-linux-arm64"
+              },
+              sha256: { "linux-amd64": $amd, "linux-arm64": $arm }
+            }' > "$RUNNER_TEMP/latest.json"
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git fetch origin main && git checkout main
+          mkdir -p docs/updates && cp "$RUNNER_TEMP/latest.json" docs/updates/latest.json
+          git add docs/updates/latest.json
+          git diff --cached --quiet || { git commit -m "Announce v${VERSION}"; git push origin main; }
