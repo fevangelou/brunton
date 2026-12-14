@@ -1,4 +1,9 @@
-# Brunton
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo/svg/brunton-full-color-white.svg">
+    <img src="docs/images/logo/svg/brunton-full-color.svg" alt="Brunton: install anything. no root. cli / tui / web" width="640">
+  </picture>
+</h1>
 
 Install AppImages and portable app bundles (tar.gz, zip, tar.xz — like
 Google's Antigravity or Android Studio) as proper Linux desktop applications.
@@ -20,13 +25,12 @@ Everything is installed per-user under `~/.local/share` — no `sudo`, no system
 files touched. Works on Ubuntu/Debian and any other distro with a
 freedesktop.org-compliant desktop (GNOME, KDE, XFCE, …).
 
-See **[CLI-GUIDE.md](CLI-GUIDE.md)** for the full command reference and
-**[AGENTS.md](AGENTS.md)** for architecture and development notes.
+See **[CLI-GUIDE.md](CLI-GUIDE.md)** for the full command reference.
 
 ## Requirements
 
-**None.** Brunton is a single statically linked binary (Go, standard
-library only) — no runtime dependencies, works on any x86-64 Linux.
+**None.** Brunton is a single statically linked Go binary — no runtime
+dependencies, works on any x86-64 Linux.
 
 Optional helpers, used if present: `desktop-file-validate`,
 `update-desktop-database`, `gtk-update-icon-cache` (packages
@@ -88,7 +92,7 @@ ln -sf "$PWD/brunton" ~/.local/bin/brunton
 
 ## Building from source
 
-Requires Go 1.21+ (build-time only):
+Requires Go 1.24.2+ (build-time only):
 
 ```bash
 make            # or: CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o brunton .
