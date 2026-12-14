@@ -1,0 +1,18 @@
+Package: brunton
+Version: 1.0-3
+Architecture: amd64
+Maintainer: Nuevvo Webware P.C. <https://github.com/fevangelou/brunton>
+Installed-Size: 8716
+Filename: pool/main/brunton_1.0-3_amd64.deb
+Size: 3477128
+MD5sum: 50da146b7df2a96dfb83752e2a7722c8
+SHA1: 25bd5b9ceeb7aedef87d3c616286b4faa401c166
+SHA256: edcb3f46f060dbcb4ac2ace290abbb3e728eeb35f9bbdea5ad3f509f1a8edf82
+Section: utils
+Priority: optional
+Homepage: https://brunton.nuevvo.com
+Description: Install AppImages and portable app bundles as Linux desktop apps
+ Gives AppImage, tar.gz, tar.xz and zip apps a menu entry, icon and terminal
+ command, and keeps them up to date. Command line, terminal UI and web UI.
+ Apps are installed per user, without root.
+
