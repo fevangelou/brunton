@@ -41,7 +41,7 @@ for (const [label, width, height, scheme] of [['light', 1440, 900, 'light'], ['d
   await cmd('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: scheme }] });
   await cmd('Page.navigate', { url }); await sleep(2000);
   await shot(label + '-installed');
-  await type('brunton'); await shot(label + '-typed-brunton');
+  await type('zzqqxx'); await shot(label + '-no-match');
   await type('android studio'.replace(' ', '-')); await shot(label + '-search');
   await js(`openInfo('google:android-studio')`); await sleep(3000); await shot(label + '-detail');
   await js(`$('dlg').close()`); await type('https://example.com/Some-App-x86_64.AppImage'); await shot(label + '-link');

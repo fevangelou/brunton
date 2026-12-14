@@ -257,9 +257,8 @@ brunton gui --port 8080        # custom port (0 = random)
 brunton gui --no-open          # don't launch a browser
 ```
 
-The logo is the search field: start typing (or press `/`) to search the
-catalogs, or paste a download link or an absolute file path to install it.
-`Esc` clears. The red bar moves while Brunton is working. Under each app, a
+Type in the search field (or press `/`) to search the catalogs, or paste a
+download link or an absolute file path to install it. `Esc` clears. The red bar moves while Brunton is working. Under each app, a
 solid bar means it can be updated (by Brunton or by itself); a hollow one
 means you need to fetch a newer file. Follows your light/dark setting, and
 all fonts are built in, so nothing is loaded from the internet.
