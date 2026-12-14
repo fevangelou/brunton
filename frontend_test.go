@@ -1,9 +1,12 @@
 package main
 
 import (
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -88,6 +91,59 @@ const visit = async () => {
 	out, err := exec.Command(node, "-e", script).CombinedOutput()
 	if got := strings.TrimSpace(string(out)); err != nil || got != "network cache token-clean" {
 		t.Errorf("got %q (%v), want \"network cache token-clean\"", got, err)
+	}
+}
+
+func TestGUIServesInstalledAppIcon(t *testing.T) {
+	sandbox(t)
+	seedInstalled(t, "app", `{"id":"app","name":"App","icons":["16x16/apps/app.png","256x256/apps/app.png","1024x1024/apps/app.png","scalable/apps/app.svg"]}`)
+	seedInstalled(t, "odd", `{"id":"odd","name":"Odd","icons":["../../../secret.png"]}`)
+	for _, rel := range []string{"16x16/apps/app.png", "256x256/apps/app.png", "1024x1024/apps/app.png", "../../../secret.png"} {
+		p := filepath.Join(iconsDir(), rel)
+		os.MkdirAll(filepath.Dir(p), 0o755)
+		os.WriteFile(p, []byte(rel), 0o644)
+	}
+	auth := &http.Cookie{Name: guiCookie, Value: "secret"}
+
+	res := guiGet("/api/icon?app=app", auth)
+	body, _ := io.ReadAll(res.Body)
+	if res.StatusCode != 200 || string(body) != "256x256/apps/app.png" || res.Header.Get("Content-Type") != "image/png" {
+		t.Errorf("got %d %q %q, want the 256px png", res.StatusCode, body, res.Header.Get("Content-Type"))
+	}
+	if !strings.Contains(res.Header.Get("Content-Security-Policy"), "sandbox") {
+		t.Error("app-supplied icons must be sandboxed: an svg can carry scripts")
+	}
+	for path, want := range map[string]int{"/api/icon?app=odd": 404, "/api/icon?app=nope": 404} {
+		if got := guiGet(path, auth).StatusCode; got != want {
+			t.Errorf("%s = %d, want %d", path, got, want)
+		}
+	}
+	if got := guiGet("/api/icon?app=app", nil).StatusCode; got != 403 {
+		t.Errorf("unauthenticated icon = %d, want 403", got)
+	}
+}
+
+func TestGUIServesBrandAssets(t *testing.T) {
+	for path, typ := range map[string]string{
+		"/icon-192.png": "image/png", "/icon-512.png": "image/png", "/favicon.svg": "image/svg+xml",
+		"/fonts/archivo.woff2": "font/woff2", "/fonts/ibm-plex-mono.woff2": "font/woff2",
+	} {
+		res := guiGet(path, nil)
+		if res.StatusCode != 200 || res.Header.Get("Content-Type") != typ {
+			t.Errorf("%s = %d %q, want 200 %q", path, res.StatusCode, res.Header.Get("Content-Type"), typ)
+		}
+	}
+	got, _ := io.ReadAll(guiGet("/icon-512.png", nil).Body)
+	want, _ := os.ReadFile("docs/images/logo/favicon/icon-512.png")
+	if string(got) != string(want) {
+		t.Error("/icon-512.png is not the logo icon")
+	}
+}
+
+func TestGUIExposesVersion(t *testing.T) {
+	args, ok := guiArgs(httptest.NewRequest("GET", "/api/version", nil))
+	if !ok || strings.Join(args, " ") != "--version" {
+		t.Errorf("args = %v %v", args, ok)
 	}
 }
 

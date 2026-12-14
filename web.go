@@ -7,20 +7,17 @@ package main
 // action is a subprocess call to this same binary. Stdlib only.
 
 import (
-	"bytes"
 	"crypto/rand"
-	_ "embed"
+	"embed"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"image"
-	"image/color"
-	"image/png"
 	"net"
 	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 )
 
@@ -32,6 +29,11 @@ var webManifest string
 
 //go:embed web/sw.js
 var webSW string
+
+// The font licenses (OFL) ship inside the binary along with the fonts.
+//
+//go:embed web/fonts docs/images/logo/favicon
+var guiFiles embed.FS
 
 const guiCookie = "brunton_gui"
 
@@ -57,44 +59,44 @@ func guiToken() string {
 	return token
 }
 
-// guiIcon renders the Brunton pixel-"B" mark (matches the ASCII-banner
-// identity) as a PNG at the requested size. Pure stdlib.
-func guiIcon(size int) []byte {
-	glyph := []string{
-		"11110",
-		"10001",
-		"10001",
-		"11110",
-		"10001",
-		"10001",
-		"11110",
+// guiAssets are the static files, by URL path.
+var guiAssets = []struct{ path, file, typ string }{
+	{"/icon-192.png", "docs/images/logo/favicon/icon-192.png", "image/png"},
+	{"/icon-512.png", "docs/images/logo/favicon/icon-512.png", "image/png"},
+	{"/favicon.svg", "docs/images/logo/favicon/favicon.svg", "image/svg+xml"},
+	{"/fonts/archivo.woff2", "web/fonts/archivo.woff2", "font/woff2"},
+	{"/fonts/ibm-plex-mono.woff2", "web/fonts/ibm-plex-mono.woff2", "font/woff2"},
+}
+
+// installedIcon picks an installed app's icon for display at up to ~96 CSS
+// px: the smallest raster of at least 128px, else an svg, else the largest.
+// Browsers cannot show xpm. Returns "" if there is nothing usable.
+func installedIcon(id string) string {
+	a := findInstalled(id)
+	if a == nil {
+		return ""
 	}
-	img := image.NewRGBA(image.Rect(0, 0, size, size))
-	bg := color.RGBA{0x14, 0x16, 0x1a, 0xff}
-	fg := color.RGBA{0x4d, 0xd0, 0xe1, 0xff}
-	for y := 0; y < size; y++ {
-		for x := 0; x < size; x++ {
-			img.Set(x, y, bg)
+	best, bestScore := "", -1
+	for _, rel := range a.meta.Icons {
+		p := filepath.Join(iconsDir(), rel)
+		if !filepath.IsLocal(rel) || !fileExists(p) {
+			continue
+		}
+		score := -1
+		switch strings.ToLower(filepath.Ext(rel)) {
+		case ".svg":
+			score = 5000
+		case ".png":
+			size, _ := strconv.Atoi(strings.SplitN(rel, "x", 2)[0])
+			if score = size; size >= 128 {
+				score = 10000 - size
+			}
+		}
+		if score > bestScore {
+			best, bestScore = p, score
 		}
 	}
-	cell := size * 62 / 100 / 7 // glyph occupies ~62% of the icon
-	ox := (size - cell*5) / 2
-	oy := (size - cell*7) / 2
-	for gy, row := range glyph {
-		for gx, c := range row {
-			if c != '1' {
-				continue
-			}
-			for y := oy + gy*cell; y < oy+(gy+1)*cell; y++ {
-				for x := ox + gx*cell; x < ox+(gx+1)*cell; x++ {
-					img.Set(x, y, fg)
-				}
-			}
-		}
-	}
-	var buf bytes.Buffer
-	_ = png.Encode(&buf, img)
-	return buf.Bytes()
+	return best
 }
 
 // guiArgs translates an API request into CLI arguments.
@@ -102,6 +104,8 @@ func guiArgs(r *http.Request) ([]string, bool) {
 	switch {
 	case r.Method == "GET" && r.URL.Path == "/api/ls":
 		return []string{"ls"}, true
+	case r.Method == "GET" && r.URL.Path == "/api/version":
+		return []string{"--version"}, true
 	case r.Method == "GET" && r.URL.Path == "/api/search":
 		q := r.URL.Query().Get("q")
 		if q == "" || strings.HasPrefix(q, "-") {
@@ -193,16 +197,17 @@ func guiHandler(token string) http.Handler {
 		w.Header().Set("Service-Worker-Allowed", "/")
 		fmt.Fprint(w, webSW)
 	})
-	iconHandler := func(size int) http.HandlerFunc {
-		data := guiIcon(size)
-		return func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Content-Type", "image/png")
+	for _, as := range guiAssets {
+		data, err := guiFiles.ReadFile(as.file)
+		if err != nil {
+			die("missing embedded asset: %v", err)
+		}
+		mux.HandleFunc(as.path, func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", as.typ)
 			w.Header().Set("Cache-Control", "public, max-age=86400")
 			w.Write(data)
-		}
+		})
 	}
-	mux.HandleFunc("/icon-192.png", iconHandler(192))
-	mux.HandleFunc("/icon-512.png", iconHandler(512))
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		// Hardening (independent of the token):
@@ -232,6 +237,26 @@ func guiHandler(token string) http.Handler {
 		if !authed(r) {
 			w.WriteHeader(http.StatusForbidden)
 			fmt.Fprint(w, `{"error":"invalid session token"}`)
+			return
+		}
+		if r.Method == "GET" && r.URL.Path == "/api/icon" {
+			p := installedIcon(r.URL.Query().Get("app"))
+			data, err := os.ReadFile(p)
+			if p == "" || err != nil {
+				w.WriteHeader(http.StatusNotFound)
+				fmt.Fprint(w, `{"error":"no icon"}`)
+				return
+			}
+			// Icons come from third-party apps and an svg can carry scripts:
+			// never let one run on this origin, even if opened directly.
+			w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox")
+			w.Header().Set("X-Content-Type-Options", "nosniff")
+			w.Header().Set("Cache-Control", "no-cache")
+			w.Header().Set("Content-Type", "image/png")
+			if strings.EqualFold(filepath.Ext(p), ".svg") {
+				w.Header().Set("Content-Type", "image/svg+xml")
+			}
+			w.Write(data)
 			return
 		}
 		args, ok := guiArgs(r)
