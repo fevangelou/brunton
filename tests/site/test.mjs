@@ -26,6 +26,9 @@ for (const [width, scheme] of [[1440, 'light'], [1024, 'dark'], [768, 'light'], 
     for (const id of ['t-arm', 't-arch', 't-keys', 't-tui'])
       check(`tab ${id} shows its panel`, await page.js(`(() => { const t = document.getElementById('${id}'); t.click(); const p = document.getElementById(t.getAttribute('aria-controls'));
         return p.offsetHeight > 0 && [...t.parentElement.children].every(o => o === t || !document.getElementById(o.getAttribute('aria-controls')).offsetHeight); })()`));
+    await page.js(`document.documentElement.style.scrollBehavior = 'auto'; location.hash = '#usage'`); await sleep(500);
+    await page.js(`document.querySelector('.brand').click()`); await sleep(1500);
+    check('the logo goes to the top and leaves a clean address', await page.js(`scrollY === 0 && !location.href.includes('#')`));
     check('logos are drawn', await page.js(`[...document.querySelectorAll('.logo')].every(l => getComputedStyle(l).maskImage.includes('.svg'))`));
     await page.js(`document.documentElement.style.scrollBehavior = 'auto'; document.querySelector('.faces-tabs').scrollIntoView()`);
     await sleep(2500);

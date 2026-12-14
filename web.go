@@ -300,6 +300,18 @@ func guiHandler(token string, svc *guiService) http.Handler {
 		case "/api/ping": // the page polls this to notice Brunton is back
 			fmt.Fprint(w, `{"ok":true}`)
 			return
+		case "/api/open-store":
+			if r.Method != "POST" {
+				break
+			}
+			name, err := openStore()
+			if err != nil {
+				w.WriteHeader(http.StatusBadRequest)
+				_ = json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
+				return
+			}
+			_ = json.NewEncoder(w).Encode(map[string]string{"opened": name})
+			return
 		case "/api/service":
 			st := svc.state()
 			if r.Method == "POST" && !st.Active {

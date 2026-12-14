@@ -245,7 +245,7 @@ async function api(path, opts) {
   try { res = await fetch(withToken(path), opts); }
   catch { goOffline(); throw Object.assign(new Error('Brunton stopped running.'), { offline: true }); }
   const data = await res.json().catch(() => ({ error: 'Unexpected response from Brunton.' }));
-  if (!res.ok) throw Object.assign(new Error(data.error || res.statusText), { status: res.status });
+  if (!res.ok) throw Object.assign(new Error(data.error || res.statusText), { status: res.status, unsupported: data.unsupported });
   return data;
 }
 const alive = () => fetch('/api/ping', { cache: 'no-store' }).then(() => true, () => false); // any answer will do
@@ -321,7 +321,7 @@ async function run(label, id, work) {
   $('dlg').close(); $('toast').hidden = true;
   status(); scrollTo({ top: 0, behavior: 'smooth' });
   try { const { text, failed } = await work(); toast(text, failed); }
-  catch (e) { toast(e.offline ? `${e.message} “${label}” may not have finished.` : e.message, true); }
+  catch (e) { if (e.unsupported) unsupportedSheet(e.unsupported); else toast(e.offline ? `${e.message} “${label}” may not have finished.` : e.message, true); }
   job = null;
   if (offline) return status();
   await loadInstalled(); status();
@@ -406,6 +406,15 @@ async function search() {
 }
 
 // --- dialogs ---
+// A .deb, a web page, …: say what it is and what works instead.
+function unsupportedSheet(u) {
+  const look = [u.store && opButton('open-store', 'Open ' + esc(u.store), '', ''),
+    u.search && `<button class="btn" data-act="try" data-id="${esc(u.search)}">Search for ${esc(u.search)}</button>`].filter(Boolean).join('');
+  sheet(u.type === 'web' ? 'That is a web page' : 'Brunton cannot install this file',
+    `<p>${u.type === 'web' ? 'The link opens a web page, not a download.' : `<span class="mono">${esc(u.file)}</span> is ${esc(u.what)}.`} Brunton installs AppImage, tar.gz, tar.xz and zip files.</p>`
+    + u.advice.map(a => `<p>${esc(a).replace(/(sudo \S+ .+|flatpak install .+|java -jar .+)$/, '<span class="mono">$1</span>').replace(/(https:\/\/[\w./-]+)/, '<a href="$1" target="_blank" rel="noopener">$1</a>')}</p>`).join('')
+    + (look ? '<p>Or look for the app elsewhere:</p>' : ''), CLOSE + look, true);
+}
 function sheet(title, body, buttons, hollow) {
   $('dlg').innerHTML = `<h2 class="display" id="dlg-title">${esc(title)}</h2><span class="bar ${hollow ? 'hollow' : ''}"></span>
     ${body}<div class="acts">${buttons}</div>`;
@@ -456,7 +465,11 @@ const actions = {
   close: () => $('dlg').close(),
   dismiss: () => $('toast').hidden = true,
   clear: () => { $('q').value = ''; onQuery(); $('q').focus(); },
-  try: d => { $('q').value = d.id; onQuery(); $('q').focus(); },
+  'open-store': async () => {
+    $('dlg').close();
+    try { toast((await post('/api/open-store', {})).opened + ' is opening.'); } catch (e) { toast(e.message, true); }
+  },
+  try: d => { $('dlg').close(); $('q').value = d.id; onQuery(); $('q').focus(); },
   hub: d => {
     hub = d.id;
     document.querySelectorAll('.hubs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.id === hub));

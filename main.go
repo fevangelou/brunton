@@ -74,10 +74,13 @@ func migrateLegacyRoot() {
 // fatal carries a user-facing error; main recovers it and exits 1.
 // Using panic instead of os.Exit lets batch operations (update --all)
 // catch per-app failures and continue.
-type fatal struct{ msg string }
+type fatal struct {
+	msg     string
+	foreign *unsupportedFile // set when the file is of a type Brunton cannot install
+}
 
 func die(format string, a ...any) {
-	panic(fatal{fmt.Sprintf(format, a...)})
+	panic(fatal{msg: fmt.Sprintf(format, a...)})
 }
 
 func info(format string, a ...any) {
@@ -1233,6 +1236,12 @@ func downloadFile(rawURL, destDir string) string {
 	if err != nil || u.Host == "" {
 		die("invalid URL: %s", rawURL)
 	}
+	// a telling name saves the download; SourceForge links end in /download
+	if p, err := url.PathUnescape(strings.TrimSuffix(u.Path, "/download")); err == nil {
+		if f := foreignByName(p); f != nil {
+			refuse(f, filepath.Base(p), true)
+		}
+	}
 	if u.Scheme == "http" {
 		info("  warning: downloading over plain HTTP (not encrypted)")
 	}
@@ -1271,6 +1280,17 @@ func downloadFile(rawURL, destDir string) string {
 	}
 	if name == "" || name == "." || name == "/" {
 		name = "download.AppImage"
+	}
+	if final, err := url.PathUnescape(resp.Request.URL.Path); err == nil && !hasAppExt(name) {
+		if f := foreignByName(final); f != nil {
+			refuse(f, filepath.Base(final), true)
+		}
+	}
+	if f := foreignByName(name); f != nil {
+		refuse(f, name, true)
+	}
+	if kind, _, _ := mime.ParseMediaType(resp.Header.Get("Content-Type")); kind == "text/html" {
+		refuse(foreignOf("web"), name, true)
 	}
 	dest := filepath.Join(destDir, name)
 	out, err := os.Create(dest)
@@ -3095,8 +3115,15 @@ func cmdInstallTarget(target string, force, yes bool, catalog, catalogID, hub st
 // cmdInstallDispatch routes a local file to the right installer by content.
 func cmdInstallDispatch(path string, force bool, sourceURL, catalog, catalogID, versionHint, nameHint string) {
 	kind := fileKind(path)
+	// the name first: an .apk is a zip, an Arch package a tar.xz
+	if f := foreignByName(path); f != nil && kind != "appimage" {
+		refuse(f, filepath.Base(path), sourceURL != "")
+	}
 	if kind == "" {
-		die("unsupported file format (expected AppImage, tar.gz, tar.xz or zip): %s", filepath.Base(path))
+		if f := foreignByContent(path); f != nil {
+			refuse(f, filepath.Base(path), sourceURL != "")
+		}
+		die("%s is not a file type Brunton knows. It installs %s.", filepath.Base(path), supportedFormats)
 	}
 	if kind == "appimage" {
 		cmdInstall(path, force, sourceURL, catalog, catalogID, versionHint)
@@ -4108,7 +4135,12 @@ func usage() {
 		return "  " + paint("36", cmd) + strings.Repeat(" ", width-len(cmd)+2)
 	}
 	var b strings.Builder
-	b.WriteString("\n" + paint("1;36", logo) + "\n\n")
+	// as in the real logo: a heavy word on a red bar of the same width
+	logoWidth := 0
+	for _, line := range strings.Split(logo, "\n") {
+		logoWidth = max(logoWidth, len(line))
+	}
+	b.WriteString("\n" + paint("1", logo) + "\n" + paint("38;5;160", strings.Repeat("▀", logoWidth)) + "\n\n")
 	b.WriteString(paint("1", "brunton") + " " + paint("2", "v"+version) +
 		" — install AppImages & app bundles as proper desktop applications\n\n")
 	b.WriteString(paint("1", "Usage:") + "\n")
@@ -4143,7 +4175,11 @@ func main() {
 		if r := recover(); r != nil {
 			if f, ok := r.(fatal); ok {
 				if jsonMode {
-					emitJSON(map[string]string{"error": f.msg})
+					out := map[string]any{"error": f.msg}
+					if f.foreign != nil {
+						out["unsupported"] = f.foreign
+					}
+					emitJSON(out)
 				} else {
 					fmt.Fprintf(os.Stderr, "error: %s\n", f.msg)
 				}

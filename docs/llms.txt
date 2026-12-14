@@ -167,6 +167,8 @@ If Brunton starts at login, run `brunton service install` again afterwards, so i
 | **tar.gz**, **tar.xz**, **zip** | The unpacked app. Brunton finds its launcher, name, version and icon, and writes a menu entry if there is none |
 | **Command-line tools and SDKs** (Google catalog) | The files, with their commands linked in `~/.local/bin` |
 
+Anything else, like a `.deb`, an `.rpm`, a Flatpak, a Windows program or a link to a web page, is recognised before it is downloaded whenever possible. Brunton tells you what it is and what to do instead: the right command for your system, your app store, or a search in the catalogs.
+
 ### Where it finds apps
 | Catalog | Apps | What it is |
 | :--- | :--- | :--- |

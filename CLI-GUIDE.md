@@ -517,6 +517,17 @@ brunton rm coolapp
 - **CLI/SDK archives** (google catalog): files + `~/.local/bin` symlinks
   only, no desktop integration; `brunton rm` removes the symlinks too.
 
+### Files Brunton does not install
+
+`.deb`, `.rpm`, Arch packages, Flatpak, Snap, Windows and macOS programs,
+Android apps, `.jar`, installer scripts, other archive types, disk images and
+web pages are refused with an explanation. Links are judged by their name, then
+by the server's reply, so the file itself is rarely downloaded. The advice fits
+the system: `sudo apt install …` only appears where `apt` exists, and the app
+store is the one installed (App Center, GNOME Software, Discover, …). With
+`--json`, the error has an `unsupported` object (`type`, `file`, `what`,
+`advice`, `store`, `search`).
+
 ## Exit codes
 
 | Code | Meaning                          |

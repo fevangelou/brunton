@@ -6,6 +6,13 @@
     new IntersectionObserver(([e]) => document.querySelector('.site-header').classList.toggle('past-logo', !e.isIntersecting), { rootMargin: '-56px 0px 0px' })
         .observe(document.querySelector('.lockup .wordmark'));
 
+    /* ---------- Back to top, without leaving #top in the address ---------- */
+    document.querySelectorAll('a[href="#top"]').forEach((a) => a.addEventListener('click', (e) => {
+        e.preventDefault();
+        scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' });
+        if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+    }));
+
     /* ---------- Copy buttons ---------- */
     document.querySelectorAll('.copy').forEach((b) => b.addEventListener('click', async () => {
         const pre = b.previousElementSibling;
