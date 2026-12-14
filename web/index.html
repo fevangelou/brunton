@@ -107,6 +107,10 @@
   .hit .mono { text-align: right; }
   .say { max-width: 60ch; font-size: 1.125rem; }
   .say p { margin: 0 0 1rem; }
+  .cmd { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1.75rem; }
+  .cmd code { font: inherit; overflow-wrap: anywhere; }
+  #offline h2 { margin-bottom: .5rem; }
+  #offline p { margin-bottom: .75rem; }
   .more { color: var(--soft); border-top: 1px solid var(--line); padding-top: 1rem; }
 
   footer { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem 2rem;
@@ -187,6 +191,13 @@
          <span class="mono">~/.config/brunton/gui.token</span> to this address.</p>
     </div>
   </section>
+  <section class="say" id="offline" hidden>
+    <h2>Brunton is not running</h2>
+    <p>This window needs Brunton running in the background. Start it in a terminal and your apps appear here by themselves.</p>
+    <div id="start-cmd"></div>
+    <p>To have it start whenever you log in, run this instead:</p>
+    <div id="service-cmd"></div>
+  </section>
   <section id="results" hidden>
     <div class="head" id="filter">
       <div class="hubs" role="group" aria-label="Catalog">
@@ -208,6 +219,7 @@
        labels it just "Install", so say what it installs. -->
   <div class="getapp" id="getapp" hidden><span>Use Brunton as a desktop app</span>
     <install id="install"><button class="link" id="install-old">Install</button></install></div>
+  <button class="link" id="autostart" data-op data-act="ask-autostart" hidden>Start Brunton at login</button>
 </footer>
 
 <dialog id="dlg" aria-labelledby="dlg-title"></dialog>
@@ -226,17 +238,39 @@ const withToken = path => token ? path + (path.includes('?') ? '&' : '?') + 'tok
 async function api(path, opts) {
   let res;
   try { res = await fetch(withToken(path), opts); }
-  catch { throw new Error('Brunton is not running. Start it with “brunton gui”, then try again.'); }
+  catch { goOffline(); throw Object.assign(new Error('Brunton stopped running.'), { offline: true }); }
   const data = await res.json().catch(() => ({ error: 'Unexpected response from Brunton.' }));
   if (!res.ok) throw Object.assign(new Error(data.error || res.statusText), { status: res.status });
   return data;
 }
+const alive = () => fetch('/api/ping', { cache: 'no-store' }).then(() => true, () => false); // any answer will do
+const sleep = ms => new Promise(r => setTimeout(r, ms));
 const post = (path, body) => api(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
 // Catalog and app names are untrusted: escape them in markup, and hand them to
 // code through data-* attributes only. Escaping does not protect JS strings,
 // so never put them in an inline handler.
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// --- Brunton not running ---
+const PORT = location.port || '80', PORTFLAG = PORT === '9999' ? '' : ' --port ' + PORT;
+const command = text => `<div class="cmd src mono"><code>${esc(text)}</code><button class="link" data-act="copy" data-id="${esc(text)}">Copy</button></div>`;
+let offline = false;
+function goOffline() {
+  if (offline) return;
+  offline = true;
+  $('dlg').close(); $('toast').hidden = true;
+  $('start-cmd').innerHTML = command('brunton gui --no-open' + PORTFLAG);
+  $('service-cmd').innerHTML = command('brunton service install' + PORTFLAG);
+  $('installed').hidden = $('results').hidden = $('getapp').hidden = $('autostart').hidden = true;
+  $('offline').hidden = false;
+  $('q').disabled = true;
+  status();
+  (async () => {
+    while (!await alive()) await Promise.race([sleep(2000), new Promise(r => addEventListener('focus', r, { once: true }))]);
+    location.reload(); // also picks up a newer version of this page
+  })();
+}
 
 // --- wording ---
 const bundle = a => a.format === 'tar' || a.format === 'zip';
@@ -263,8 +297,8 @@ function status() {
   $('bar').classList.toggle('working', !!job);
   document.body.classList.toggle('busy', !!job);
   document.title = job ? job.label + ' – Brunton' : 'Brunton';
-  $('status').textContent = job ? job.label + '…' : q && !isAddress(q) ? (found ?? 'searching…') : TAGLINE;
-  $('clear').hidden = !q;
+  $('status').textContent = job ? job.label + '…' : offline ? 'waiting for Brunton…' : q && !isAddress(q) ? (found ?? 'searching…') : TAGLINE;
+  $('clear').hidden = !q || offline;
   document.querySelectorAll('.app').forEach(el =>
     el.querySelector('.bar').classList.toggle('working', !!job && (job.id === el.dataset.id || job.id === '*')));
 }
@@ -282,8 +316,9 @@ async function run(label, id, work) {
   $('dlg').close(); $('toast').hidden = true;
   status(); scrollTo({ top: 0, behavior: 'smooth' });
   try { const { text, failed } = await work(); toast(text, failed); }
-  catch (e) { toast(e.message, true); }
+  catch (e) { toast(e.offline ? `${e.message} “${label}” may not have finished.` : e.message, true); }
   job = null;
+  if (offline) return status();
   await loadInstalled(); status();
 }
 
@@ -295,6 +330,7 @@ const tile = name => `<span class="icon tile display" aria-hidden="true">${esc([
 async function loadInstalled() {
   try { apps = await api('/api/ls'); }
   catch (e) {
+    if (e.offline) return;
     $('count').textContent = e.status === 403 ? 'This browser is not signed in' : 'Could not load your apps';
     $('locked').hidden = e.status !== 403;
     if (e.status !== 403) toast(e.message, true);
@@ -346,7 +382,7 @@ async function search() {
   const q = $('q').value.trim(), mine = ++seq;
   let hits;
   try { hits = await api('/api/search?q=' + encodeURIComponent(q) + (hub ? '&hub=' + hub : '')); }
-  catch (e) { if (mine === seq) { found = 'search failed'; status(); toast(e.message, true); } return; }
+  catch (e) { if (mine === seq) { found = 'search failed'; status(); if (!e.offline) toast(e.message, true); } return; }
   if (mine !== seq) return; // a newer query is on its way
   const have = new Set(apps.filter(a => a.catalog).map(a => a.catalog + ':' + a.catalog_id));
   found = hits.length ? plural(hits.length, 'app found', 'apps found') : 'no apps found';
@@ -434,6 +470,19 @@ const actions = {
   'ask-remove': d => sheet('Remove ' + d.name + '?', '<p>This deletes the app, its menu entry and its icons. Your settings stay, in case you install it again.</p>',
     CANCEL + opButton('remove', 'Remove', d.id, d.name, true), true),
   remove: d => run('Removing ' + d.name, d.id, async () => { await post('/api/rm', { target: d.id }); return { text: d.name + ' is removed.' }; }),
+  copy: d => navigator.clipboard.writeText(d.id).then(() => toast('Copied. Paste it into a terminal.'), () => toast('Could not copy. Select the command instead.', true)),
+  'ask-autostart': () => offerAutostart(false),
+  autostart: () => run('Setting up automatic start', null, async () => {
+    await post('/api/service', {});
+    // Brunton now restarts as a service; expect a short gap
+    for (let i = 0; i < 40; i++) {
+      await sleep(500);
+      const st = await fetch(withToken('/api/service'), { cache: 'no-store' }).then(r => r.json()).catch(() => null);
+      if (st?.active) { $('autostart').hidden = true; return { text: 'Brunton now starts by itself when you log in.' }; }
+      if (st && !st.enabled) break; // it gave up and went back to how it was
+    }
+    return { failed: true, text: 'Automatic start could not be set up. In a terminal, “brunton service install” shows why.' };
+  }),
   refresh: () => run('Refreshing catalogs', null, async () => {
     const r = await post('/api/refresh', {});
     search();
@@ -464,19 +513,42 @@ addEventListener('resize', fitBars);
 document.fonts.ready.then(fitBars);
 
 // --- install Brunton itself as an app ---
+const inApp = !matchMedia('(display-mode: browser)').matches;
+// The app is only a window: it needs the Brunton process. Offer to start that
+// at login right after the app is installed, and in the app's footer later.
+async function offerAutostart(justInstalled) {
+  const st = await api('/api/service').catch(() => null);
+  if (!st) return;
+  if (st.enabled) return toast(justInstalled ? 'Brunton is installed as an app.' : 'Brunton already starts when you log in.');
+  const why = (justInstalled ? 'The app is installed. ' : '') + 'It only works while Brunton runs in the background.';
+  if (st.supported) sheet('Start Brunton at login?', `<p>${why} Brunton can start by itself whenever you log in, so the app always opens ready to use.</p>
+    <p>You can undo this with <span class="mono">brunton service uninstall</span>.</p>`,
+    '<button class="link" data-act="close">Not now</button><button class="btn solid" data-op data-act="autostart">Start at login</button>');
+  else sheet('Before you open the app', `<p>${why} This system has no systemd user session, so Brunton cannot set that up for you.
+    Add this command to your desktop’s startup programs, or run it first:</p>` + command('brunton gui --no-open' + PORTFLAG), CLOSE, true);
+}
+let installed = false; // <install> and appinstalled can both report it
+function appInstalled() {
+  if (installed) return;
+  installed = true;
+  $('getapp').hidden = true;
+  offerAutostart(true);
+}
+addEventListener('appinstalled', appInstalled);
 if ('HTMLInstallElement' in window) {
   $('getapp').hidden = false;
   $('install').addEventListener('installresult', e => {
-    if (e.result === 'success') { $('getapp').hidden = true; toast('Brunton is installed as an app. Open it from your app menu.'); }
+    if (e.result === 'success') appInstalled();
     else if (e.result !== 'aborted') toast('The browser could not install Brunton. Try its own menu instead.', true);
   });
 } else {
   addEventListener('beforeinstallprompt', e => {
     e.preventDefault();
     $('getapp').hidden = false;
-    $('install-old').onclick = async () => { e.prompt(); if ((await e.userChoice).outcome === 'accepted') $('getapp').hidden = true; };
+    $('install-old').onclick = () => e.prompt(); // appinstalled follows
   });
 }
+if (inApp) api('/api/service').then(st => $('autostart').hidden = !st.supported || st.enabled).catch(() => {});
 
 status();
 loadInstalled().then(status);

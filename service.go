@@ -6,10 +6,12 @@ package main
 // systemctl --user. Requires a running user systemd session.
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 )
 
 const guiUnitName = "brunton-gui.service"
@@ -25,23 +27,37 @@ func systemctlUser(args ...string) error {
 	return cmd.Run()
 }
 
-func cmdService(action string, port int) {
+// serviceState is what the web GUI needs to know to offer autostart.
+type serviceState struct {
+	Supported bool `json:"supported"` // a user systemd session is available
+	Enabled   bool `json:"enabled"`   // starts at login
+	Active    bool `json:"active"`    // running now
+}
+
+// serviceUnsupported explains why user services cannot work here, or "".
+func serviceUnsupported() string {
 	if _, err := exec.LookPath("systemctl"); err != nil {
-		die("systemd user services unavailable: systemctl not found (non-systemd distro?)")
+		return "systemd user services unavailable: systemctl not found (non-systemd distro?)"
 	}
 	if !dirExists(fmt.Sprintf("/run/user/%d", os.Getuid())) {
-		die("no running user systemd session (/run/user/%d missing); run from a logged-in desktop session", os.Getuid())
+		return fmt.Sprintf("no running user systemd session (/run/user/%d missing); run from a logged-in desktop session", os.Getuid())
 	}
-	switch action {
-	case "install":
-		exe, err := os.Executable()
-		if err != nil {
-			die("%v", err)
-		}
-		if real, err := filepath.EvalSymlinks(exe); err == nil {
-			exe = real
-		}
-		unit := fmt.Sprintf(`[Unit]
+	return ""
+}
+
+func getServiceState() serviceState {
+	if serviceUnsupported() != "" {
+		return serviceState{}
+	}
+	is := func(what string) bool {
+		return exec.Command("systemctl", "--user", "--quiet", what, guiUnitName).Run() == nil
+	}
+	return serviceState{Supported: true, Enabled: is("is-enabled"), Active: is("is-active")}
+}
+
+func guiUnit(exe string, port int) string {
+	quoted := `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`, `%`, `%%`, `$`, `$$`).Replace(exe) + `"`
+	return fmt.Sprintf(`[Unit]
 Description=Brunton web GUI (user service)
 Documentation=https://brunton.nuevvo.com
 
@@ -52,20 +68,51 @@ RestartSec=3
 
 [Install]
 WantedBy=default.target
-`, exe, port)
-		path := guiUnitPath()
-		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+`, quoted, port)
+}
+
+// enableGUIService writes the unit and enables it for the next login,
+// without starting it now.
+func enableGUIService(port int) error {
+	if why := serviceUnsupported(); why != "" {
+		return errors.New(why)
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	if real, err := filepath.EvalSymlinks(exe); err == nil {
+		exe = real
+	}
+	path := guiUnitPath()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	if err := os.WriteFile(path, []byte(guiUnit(exe, port)), 0o644); err != nil {
+		return fmt.Errorf("cannot write unit: %v", err)
+	}
+	if err := systemctlUser("daemon-reload"); err != nil {
+		return fmt.Errorf("systemctl --user daemon-reload failed: %v", err)
+	}
+	if err := systemctlUser("enable", guiUnitName); err != nil {
+		return fmt.Errorf("systemctl --user enable failed: %v", err)
+	}
+	return nil
+}
+
+func cmdService(action string, port int) {
+	if why := serviceUnsupported(); why != "" {
+		die("%s", why)
+	}
+	switch action {
+	case "install":
+		if err := enableGUIService(port); err != nil {
 			die("%v", err)
 		}
-		if err := os.WriteFile(path, []byte(unit), 0o644); err != nil {
-			die("cannot write unit: %v", err)
+		if err := systemctlUser("start", guiUnitName); err != nil {
+			die("systemctl --user start failed: %v", err)
 		}
-		if err := systemctlUser("daemon-reload"); err != nil {
-			die("systemctl --user daemon-reload failed: %v", err)
-		}
-		if err := systemctlUser("enable", "--now", guiUnitName); err != nil {
-			die("systemctl --user enable --now failed: %v", err)
-		}
+		path := guiUnitPath()
 		info("Installed and started %s", path)
 		info("First visit (sets the session cookie): http://127.0.0.1:%d/?token=%s", port, guiToken())
 		info("After that the PWA/browser works at plain http://127.0.0.1:%d/", port)

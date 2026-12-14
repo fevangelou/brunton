@@ -274,6 +274,12 @@ preflight, so malicious web pages cannot fire "simple request"
 installs/removes). The token additionally protects against **other local
 users** on multi-user machines, where 127.0.0.1 is shared.
 
+The installed web app is only a window: it needs Brunton running. Right
+after installing it, the page offers to start Brunton at login (the same as
+`brunton service install`; the `brunton gui` you have open hands over to the
+service). Until then, opening the app while Brunton is stopped shows the
+command to run, and the window reconnects by itself once Brunton is back.
+
 ### `brunton service install|uninstall|status` — user systemd service
 
 Keeps the GUI running across logins on systemd distros (user scope, no
@@ -283,6 +289,7 @@ For headless persistence beyond logout: `loginctl enable-linger $USER`.
 
 ```bash
 brunton service install        # default port 9999; --port N honored
+                               # (stop a running `brunton gui` first)
 brunton service status
 brunton service uninstall
 ```

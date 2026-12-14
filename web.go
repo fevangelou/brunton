@@ -8,6 +8,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"embed"
@@ -162,8 +163,26 @@ func guiArgs(r *http.Request) ([]string, bool) {
 	return nil, false
 }
 
+// guiService lets the web GUI set up autostart and pass its port on.
+type guiService struct {
+	state    func() serviceState
+	install  func() error // enable the systemd unit, without starting it
+	handOver func()       // called once the response is out of the way
+}
+
+// waitForPort reports whether something accepts connections on addr in time.
+func waitForPort(addr string, timeout time.Duration) bool {
+	for deadline := time.Now().Add(timeout); time.Now().Before(deadline); time.Sleep(100 * time.Millisecond) {
+		if c, err := net.DialTimeout("tcp", addr, time.Second); err == nil {
+			c.Close()
+			return true
+		}
+	}
+	return false
+}
+
 // guiHandler builds the GUI server: app shell, PWA assets and JSON API.
-func guiHandler(token string) http.Handler {
+func guiHandler(token string, svc *guiService) http.Handler {
 	authed := func(r *http.Request) bool {
 		if r.URL.Query().Get("token") == token || r.Header.Get("X-Token") == token {
 			return true
@@ -275,6 +294,23 @@ func guiHandler(token string) http.Handler {
 			w.Write(data)
 			return
 		}
+		switch r.URL.Path {
+		case "/api/ping": // the page polls this to notice Brunton is back
+			fmt.Fprint(w, `{"ok":true}`)
+			return
+		case "/api/service":
+			st := svc.state()
+			if r.Method == "POST" && !st.Active {
+				if err := svc.install(); err != nil {
+					w.WriteHeader(http.StatusBadRequest)
+					_ = json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
+					return
+				}
+				svc.handOver()
+			}
+			_ = json.NewEncoder(w).Encode(st)
+			return
+		}
 		args, ok := guiArgs(r)
 		if !ok {
 			w.WriteHeader(http.StatusBadRequest)
@@ -296,7 +332,6 @@ func guiHandler(token string) http.Handler {
 
 func cmdGUI(port int, noOpen bool) {
 	token := guiToken()
-	handler := guiHandler(token)
 	addr := fmt.Sprintf("127.0.0.1:%d", port)
 	ln, err := net.Listen("tcp", addr)
 	if err != nil {
@@ -312,8 +347,43 @@ func cmdGUI(port int, noOpen bool) {
 			_ = exec.Command("xdg-open", url).Start()
 		}
 	}
-	srv := &http.Server{Handler: handler}
-	if err := srv.Serve(ln); err != nil && err != http.ErrServerClosed {
-		die("GUI server failed: %v", err)
+	// Autostart can be switched on from the page. The service needs this
+	// process's port, so stop serving, start it, and step aside once it
+	// answers; if it does not, undo that and carry on here.
+	addr = ln.Addr().String()
+	handOver := make(chan struct{}, 1)
+	handler := guiHandler(token, &guiService{
+		state:   getServiceState,
+		install: func() error { return enableGUIService(ln.Addr().(*net.TCPAddr).Port) },
+		handOver: func() {
+			select {
+			case handOver <- struct{}{}:
+			default:
+			}
+		},
+	})
+	for {
+		srv := &http.Server{Handler: handler}
+		failed := make(chan error, 1)
+		go func() { failed <- srv.Serve(ln) }()
+		select {
+		case err := <-failed:
+			die("GUI server failed: %v", err)
+		case <-handOver:
+		}
+		// Shutdown lets running requests finish (the page allows one job at a time)
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		_ = srv.Shutdown(ctx)
+		cancel()
+		if err := systemctlUser("start", guiUnitName); err == nil && waitForPort(addr, 8*time.Second) {
+			info("Brunton now runs in the background and starts when you log in.")
+			info("To undo that: brunton service uninstall")
+			return
+		}
+		_ = systemctlUser("disable", "--now", guiUnitName)
+		info("  warning: the background service did not start (see: journalctl --user -u %s); continuing here", guiUnitName)
+		if ln, err = net.Listen("tcp", addr); err != nil {
+			die("cannot resume on %s: %v", addr, err)
+		}
 	}
 }

@@ -1,7 +1,9 @@
 package main
 
 import (
+	"errors"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -10,6 +12,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 )
@@ -22,7 +25,7 @@ func guiGet(path string, cookie *http.Cookie) *http.Response {
 		r.AddCookie(cookie)
 	}
 	w := httptest.NewRecorder()
-	guiHandler("secret").ServeHTTP(w, r)
+	guiHandler("secret", &guiService{}).ServeHTTP(w, r)
 	return w.Result()
 }
 
@@ -163,6 +166,80 @@ func TestGUIAssetURLsChangeWithTheirContent(t *testing.T) {
 	res := guiGet("/icon-192.png", nil)
 	if res.Header.Get("Cache-Control") != "no-cache" || res.Header.Get("ETag") == "" {
 		t.Errorf("icon headers = %v, want no-cache with an ETag", res.Header)
+	}
+}
+
+func postService(svc *guiService, mutate func(*http.Request)) (*http.Response, string) {
+	r := httptest.NewRequest("POST", "http://127.0.0.1:9999/api/service", strings.NewReader("{}"))
+	r.Header.Set("Content-Type", "application/json")
+	r.Header.Set("X-Token", "secret")
+	if mutate != nil {
+		mutate(r)
+	}
+	w := httptest.NewRecorder()
+	guiHandler("secret", svc).ServeHTTP(w, r)
+	return w.Result(), w.Body.String()
+}
+
+func TestGUIServiceInstallHandsOver(t *testing.T) {
+	var calls []string
+	svc := &guiService{
+		state:    func() serviceState { return serviceState{Supported: true} },
+		install:  func() error { calls = append(calls, "install"); return nil },
+		handOver: func() { calls = append(calls, "handover") },
+	}
+	if res, body := postService(svc, nil); res.StatusCode != 200 || strings.Join(calls, ",") != "install,handover" {
+		t.Errorf("%d %s, calls %v; want install then handover", res.StatusCode, body, calls)
+	}
+
+	calls = nil
+	svc.install = func() error { return errors.New("no systemd here") }
+	if res, body := postService(svc, nil); res.StatusCode != 400 || !strings.Contains(body, "no systemd here") || len(calls) != 0 {
+		t.Errorf("%d %s, calls %v; a failed install must be reported and keep this server running", res.StatusCode, body, calls)
+	}
+
+	svc.install = func() error { calls = append(calls, "install"); return nil }
+	svc.state = func() serviceState { return serviceState{Supported: true, Enabled: true, Active: true} }
+	if res, _ := postService(svc, nil); res.StatusCode != 200 || len(calls) != 0 {
+		t.Errorf("%d, calls %v; an active service needs nothing", res.StatusCode, calls)
+	}
+}
+
+func TestGUIServiceInstallIsProtected(t *testing.T) {
+	svc := &guiService{
+		state:    func() serviceState { return serviceState{Supported: true} },
+		install:  func() error { t.Error("install ran"); return nil },
+		handOver: func() { t.Error("handover ran") },
+	}
+	for want, mutate := range map[int]func(*http.Request){
+		403: func(r *http.Request) { r.Header.Del("X-Token") },
+		415: func(r *http.Request) { r.Header.Set("Content-Type", "text/plain") },
+	} {
+		if res, _ := postService(svc, mutate); res.StatusCode != want {
+			t.Errorf("got %d, want %d", res.StatusCode, want)
+		}
+	}
+}
+
+func TestGUIUnitQuotesTheExecutablePath(t *testing.T) {
+	unit := guiUnit(`/home/a b/100%/brunton`, 9999)
+	if want := `ExecStart="/home/a b/100%%/brunton" gui --port 9999 --no-open` + "\n"; !strings.Contains(unit, want) {
+		t.Errorf("unit lacks %q:\n%s", want, unit)
+	}
+}
+
+func TestWaitForPort(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := ln.Addr().String()
+	if !waitForPort(addr, time.Second) {
+		t.Error("did not see a listening server")
+	}
+	ln.Close()
+	if waitForPort(addr, 200*time.Millisecond) {
+		t.Error("reported a closed port as served")
 	}
 }
 
