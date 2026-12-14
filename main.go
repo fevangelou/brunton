@@ -473,6 +473,38 @@ func pngSize(path string) (int, int, bool) {
 	return int(binary.BigEndian.Uint32(data[16:20])), int(binary.BigEndian.Uint32(data[20:24])), true
 }
 
+// hicolorSizes are the sizes every hicolor index.theme lists. Desktops ignore
+// any other folder, so an icon in e.g. 1024x1024/ is never shown.
+var hicolorSizes = []int{16, 22, 24, 32, 36, 48, 64, 72, 96, 128, 192, 256, 512}
+
+func isHicolorDir(dir string) bool {
+	for _, n := range hicolorSizes {
+		if dir == fmt.Sprintf("%dx%d", n, n) {
+			return true
+		}
+	}
+	return dir == "scalable"
+}
+
+// iconSizeDir picks the hicolor folder for an icon file: the largest listed
+// size it fills. Toolkits scale the file themselves.
+func iconSizeDir(path string) string {
+	if strings.EqualFold(filepath.Ext(path), ".svg") {
+		return "scalable"
+	}
+	w, h, ok := pngSize(path)
+	if !ok || w != h {
+		return "256x256"
+	}
+	best := hicolorSizes[0]
+	for _, n := range hicolorSizes {
+		if n <= w {
+			best = n
+		}
+	}
+	return fmt.Sprintf("%dx%d", best, best)
+}
+
 func isIconExt(ext string) bool {
 	return ext == ".png" || ext == ".svg" || ext == ".xpm"
 }
@@ -579,22 +611,16 @@ func ensureIconTheme() {
 func installIcons(root, iconName, appID string) (string, []string) {
 	var installed []string
 	sizesUsed := map[string]bool{}
-	for _, c := range collectIcons(root, iconName) {
+	icons := collectIcons(root, iconName)
+	// exact sizes first: a remapped icon only fills a size nobody ships
+	sort.SliceStable(icons, func(i, j int) bool {
+		return isHicolorDir(icons[i].sizeDir) && !isHicolorDir(icons[j].sizeDir)
+	})
+	for _, c := range icons {
 		ext := strings.ToLower(filepath.Ext(c.path))
 		sizeDir := c.sizeDir
-		if sizeDir == "" {
-			switch ext {
-			case ".svg":
-				sizeDir = "scalable"
-			case ".png":
-				if w, h, ok := pngSize(c.path); ok && w == h {
-					sizeDir = fmt.Sprintf("%dx%d", w, h)
-				} else {
-					sizeDir = "256x256"
-				}
-			default:
-				sizeDir = "256x256"
-			}
+		if !isHicolorDir(sizeDir) {
+			sizeDir = iconSizeDir(c.path)
 		}
 		if sizesUsed[sizeDir] && ext != ".svg" {
 			continue // one icon per size; keep the first
@@ -2623,15 +2649,7 @@ func installIconFile(src, appID string) (string, []string) {
 	if ext != ".png" && ext != ".svg" && ext != ".xpm" {
 		return "", nil
 	}
-	sizeDir := "256x256"
-	switch ext {
-	case ".svg":
-		sizeDir = "scalable"
-	case ".png":
-		if w, h, ok := pngSize(src); ok && w == h {
-			sizeDir = fmt.Sprintf("%dx%d", w, h)
-		}
-	}
+	sizeDir := iconSizeDir(src)
 	destDir := filepath.Join(iconsDir(), sizeDir, "apps")
 	if err := os.MkdirAll(destDir, 0o755); err != nil {
 		die("cannot create icon dir: %v", err)

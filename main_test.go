@@ -5,6 +5,8 @@ import (
 	"archive/zip"
 	"compress/gzip"
 	"fmt"
+	"image"
+	"image/png"
 	"io"
 	"net/http"
 	"os"
@@ -294,5 +296,62 @@ func TestUpdateAllowsMissingGenericFeed(t *testing.T) {
 		Update: &updateInfo{Method: "self", Provider: "generic", FeedURL: "https://x.test/feed"}})
 	if got != "" || err != nil {
 		t.Errorf("got %q, %v; want the plain re-fetch path", got, err)
+	}
+}
+
+// --- icons ---
+
+func writePNG(t *testing.T, path string, size int) {
+	t.Helper()
+	os.MkdirAll(filepath.Dir(path), 0o755)
+	f, err := os.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if err := png.Encode(f, image.NewGray(image.Rect(0, 0, size, size))); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Desktops only search the folders hicolor's index.theme lists; an icon in
+// 1024x1024/ or 0x0/ exists but is never shown.
+func TestIconsLandInFoldersTheDesktopSearches(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		src  map[string]int // folder in the AppImage → real pixel size
+		want string
+	}{
+		{"only oversized", map[string]int{"1024x1024": 1024}, "512x512/apps/app.png"},
+		{"electron-builder 0x0", map[string]int{"0x0": 256}, "256x256/apps/app.png"},
+		{"between sizes", map[string]int{"300x300": 300}, "256x256/apps/app.png"},
+		{"tiny", map[string]int{"8x8": 8}, "16x16/apps/app.png"},
+		{"exact size beats oversized", map[string]int{"1024x1024": 1024, "512x512": 512}, "512x512/apps/app.png"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sandbox(t)
+			root := t.TempDir()
+			for dir, size := range tc.src {
+				writePNG(t, filepath.Join(root, "usr/share/icons/hicolor", dir, "apps/app.png"), size)
+			}
+			_, got := installIcons(root, "app", "app")
+			if len(got) != 1 || got[0] != tc.want {
+				t.Fatalf("installed %v, want [%s]", got, tc.want)
+			}
+			if tc.src["512x512"] != 0 {
+				if w, _, _ := pngSize(filepath.Join(iconsDir(), got[0])); w != 512 {
+					t.Errorf("512x512 slot holds a %dpx icon", w)
+				}
+			}
+		})
+	}
+}
+
+func TestBundleIconLandsInFolderTheDesktopSearches(t *testing.T) {
+	sandbox(t)
+	src := filepath.Join(t.TempDir(), "icon.png")
+	writePNG(t, src, 1024)
+	if _, got := installIconFile(src, "app"); len(got) != 1 || got[0] != "512x512/apps/app.png" {
+		t.Errorf("installed %v, want [512x512/apps/app.png]", got)
 	}
 }
