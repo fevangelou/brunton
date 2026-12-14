@@ -68,10 +68,6 @@
   .search input::-webkit-search-cancel-button { display: none; }
   .search button { position: absolute; right: 1rem; top: 50%; translate: 0 -50%; }
   /* the browser enforces limits on this one: contrast, 1em padding, no shrinking */
-  #install { font: 650 1rem/1.4 var(--sans); color: var(--ink); background-color: var(--paper);
-             border: 2px solid var(--ink); border-radius: 0; }
-  .getapp { justify-self: end; display: flex; align-items: center; gap: 1rem; }
-  @media not all and (display-mode: browser) { .getapp { display: none; } } /* already running as an app */
   #status { align-self: start; min-height: 1.5em; overflow-wrap: anywhere; }
 
   main { flex: 1; padding-block: clamp(1.75rem, 4vw, 3rem) 3rem; }
@@ -113,8 +109,14 @@
   .say p { margin: 0 0 1rem; }
   .more { color: var(--soft); border-top: 1px solid var(--line); padding-top: 1rem; }
 
-  footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem 2rem;
-           border-top: 2px solid var(--ink); padding-block: .75rem 1.5rem; }
+  footer { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem 2rem;
+           background: var(--paper); border-top: 2px solid var(--ink); padding-block: .75rem; }
+  .getapp { display: flex; gap: .75rem; }
+  /* the browser enforces limits on this one: contrast, font size, no shrinking.
+     The explicit height keeps it to one line of text, so the footer stays slim. */
+  #install { height: 1.5em; padding: 0 .5em; border: 0; border-radius: 0; font: 700 .875rem/1.5 var(--sans);
+             color: var(--paper); background-color: var(--ink); }
+  @media not all and (display-mode: browser) { .getapp { display: none; } } /* already running as an app */
 
   /* --- dialog ------------------------------------------------------------ */
   dialog { width: min(680px, 100% - 2rem); max-height: 88vh; overflow: auto; padding: clamp(1.25rem, 4vw, 2.25rem);
@@ -129,7 +131,7 @@
   .src { background: var(--wash); padding: .6rem .8rem; overflow-wrap: anywhere; }
   dialog .acts { justify-content: flex-end; flex-wrap: wrap; margin-top: 1.75rem; }
 
-  #toast { position: fixed; z-index: 5; right: 1.25rem; bottom: 1.25rem; width: min(26rem, 100% - 2.5rem);
+  #toast { position: fixed; z-index: 5; right: 1.25rem; bottom: 4.25rem; width: min(26rem, 100% - 2.5rem);
            background: var(--ink); color: var(--paper); }
   #toast .bar { height: 6px; }
   #toast div { display: flex; justify-content: space-between; align-items: start; gap: 1.25rem; padding: .9rem 1.1rem; }
@@ -140,7 +142,7 @@
     .masthead { grid-template-columns: minmax(0, 1fr); }
     .logo { max-width: 320px; }
     .search { grid-row: 3; margin-top: .5rem; }
-    .getapp { justify-self: stretch; justify-content: space-between; }
+    footer { position: static; }
     .app, .many .app { grid-template-columns: 56px 1fr; gap: 0 1rem; align-items: start; }
     .icon, .many .icon { width: 56px; height: 56px; font-size: 1.9rem; }
     .app .acts { grid-column: 2; margin-top: 1rem; }
@@ -167,11 +169,6 @@
       <button class="link" id="clear" data-act="clear" hidden>Clear</button>
     </div>
     <span class="mono" id="status" role="status"></span>
-    <!-- Browser-drawn install button (Chromium 158+). Others show the content:
-         a button driven by beforeinstallprompt, or nothing at all. The browser
-         labels it just "Install", so say what it installs. -->
-    <div class="getapp" id="getapp" hidden><span>Use Brunton as a desktop app</span>
-      <install id="install"><button class="btn" id="install-old">Install</button></install></div>
   </div>
 </header>
 
@@ -205,7 +202,13 @@
   </section>
 </main>
 
-<footer class="page mono"><span id="ver">Brunton</span><span id="date"></span><a href="https://brunton.nuevvo.com">brunton.nuevvo.com</a></footer>
+<footer class="page mono"><span id="ver">Brunton</span><span id="date"></span><a href="https://brunton.nuevvo.com">brunton.nuevvo.com</a>
+  <!-- Browser-drawn install button (Chromium 158+). Others show the content:
+       a button driven by beforeinstallprompt, or nothing at all. The browser
+       labels it just "Install", so say what it installs. -->
+  <div class="getapp" id="getapp" hidden><span>Use Brunton as a desktop app</span>
+    <install id="install"><button class="link" id="install-old">Install</button></install></div>
+</footer>
 
 <dialog id="dlg" aria-labelledby="dlg-title"></dialog>
 <div id="toast" role="alert" hidden><span class="bar"></span><div><p></p><button class="link" data-act="dismiss">Close</button></div></div>

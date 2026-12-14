@@ -249,7 +249,7 @@ brunton refresh
 
 Serves an embedded single-page app at **http://127.0.0.1:9999/** (loopback
 only) and opens your browser. Installable as a **standalone-window app**
-from Chrome/Edge/Brave: use the Install button at the top of the page
+from Chrome/Edge/Brave: use the Install button in the footer
 (manifest + service worker; the API is never cached).
 
 ```bash
