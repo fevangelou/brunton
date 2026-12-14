@@ -1,7 +1,7 @@
 package main
 
 // User-scoped systemd service for the Brunton web GUI:
-//   brunton service install|uninstall|status
+//   brunton service install|restart|status|uninstall
 // Writes ~/.config/systemd/user/brunton-gui.service and drives
 // systemctl --user. Requires a running user systemd session.
 
@@ -11,7 +11,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
+	"time"
 )
 
 const guiUnitName = "brunton-gui.service"
@@ -100,6 +103,23 @@ func enableGUIService(port int) error {
 	return nil
 }
 
+var unitPortRe = regexp.MustCompile(`(?m)^ExecStart=.* gui --port (\d+) --no-open$`)
+
+// installedServicePort reads the port from the installed unit; ok is false
+// when the service is not installed.
+func installedServicePort() (port int, ok bool) {
+	data, err := os.ReadFile(guiUnitPath())
+	if err != nil {
+		return 0, false
+	}
+	m := unitPortRe.FindSubmatch(data)
+	if m == nil {
+		return 0, false
+	}
+	port, err = strconv.Atoi(string(m[1]))
+	return port, err == nil
+}
+
 func cmdService(action string, port int) {
 	if why := serviceUnsupported(); why != "" {
 		die("%s", why)
@@ -121,6 +141,23 @@ func cmdService(action string, port int) {
 		if jsonMode {
 			jsonResult = map[string]any{"installed": true, "unit": path, "port": port}
 		}
+	case "restart":
+		port, ok := installedServicePort()
+		if !ok {
+			die("the service is not installed (set it up with: brunton service install)")
+		}
+		if err := systemctlUser("restart", guiUnitName); err != nil {
+			die("systemctl --user restart failed: %v", err)
+		}
+		// systemd reports success as soon as the process exists; make sure it serves
+		if !waitForPort(fmt.Sprintf("127.0.0.1:%d", port), 8*time.Second) || !getServiceState().Active {
+			die("the service restarted but is not responding on port %d (see: journalctl --user -u %s)", port, guiUnitName)
+		}
+		info("Restarted %s: http://127.0.0.1:%d/", guiUnitName, port)
+		info("Reload the Brunton window if it is open.")
+		if jsonMode {
+			jsonResult = map[string]any{"restarted": true, "port": port}
+		}
 	case "uninstall", "remove":
 		_ = systemctlUser("disable", "--now", guiUnitName)
 		if err := os.Remove(guiUnitPath()); err != nil && !os.IsNotExist(err) {
@@ -134,6 +171,6 @@ func cmdService(action string, port int) {
 	case "status":
 		_ = systemctlUser("status", guiUnitName, "--no-pager")
 	default:
-		die("unknown service action '%s' (use install, uninstall or status)", action)
+		die("unknown service action '%s' (use install, restart, status or uninstall)", action)
 	}
 }

@@ -283,7 +283,7 @@ after installing it, the page offers to start Brunton at login (the same as
 service). Until then, opening the app while Brunton is stopped shows the
 command to run, and the window reconnects by itself once Brunton is back.
 
-### `brunton service install|uninstall|status` — user systemd service
+### `brunton service install|restart|status|uninstall` — user systemd service
 
 Keeps the GUI running across logins on systemd distros (user scope, no
 root): writes `~/.config/systemd/user/brunton-gui.service`, then
@@ -293,6 +293,7 @@ For headless persistence beyond logout: `loginctl enable-linger $USER`.
 ```bash
 brunton service install        # default port 9999; --port N honored
                                # (stop a running `brunton gui` first)
+brunton service restart        # after updating or rebuilding Brunton (interrupts a running install)
 brunton service status
 brunton service uninstall
 ```

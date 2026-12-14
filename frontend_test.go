@@ -315,3 +315,15 @@ func TestTUIDetailShowsWhereThingsAre(t *testing.T) {
 		}
 	}
 }
+
+func TestServicePortComesFromTheInstalledUnit(t *testing.T) {
+	sandbox(t)
+	if _, ok := installedServicePort(); ok {
+		t.Error("found a port without an installed unit")
+	}
+	os.MkdirAll(filepath.Dir(guiUnitPath()), 0o755)
+	os.WriteFile(guiUnitPath(), []byte(guiUnit("/x/--port 1/brunton", 8080)), 0o644)
+	if port, ok := installedServicePort(); !ok || port != 8080 {
+		t.Errorf("port = %d %v, want 8080", port, ok)
+	}
+}

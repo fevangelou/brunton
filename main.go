@@ -4041,7 +4041,7 @@ func usage() {
 		{"brunton refresh", "force-refresh the catalog caches", "sync"},
 		{"brunton ui", "interactive terminal UI (browse, install, update)", ""},
 		{"brunton gui", "web GUI/PWA at 127.0.0.1:9999 (installable standalone)", ""},
-		{"brunton service <install|uninstall|status>", "user systemd service for the GUI", ""},
+		{"brunton service <action>", "run the GUI in the background: install, restart, status, uninstall", ""},
 		{"brunton self-uninstall", "remove Brunton itself (keeps installed apps)", ""},
 		{"brunton --version", "print version", ""},
 		{"brunton --help", "show this help", ""},

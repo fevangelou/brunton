@@ -126,7 +126,7 @@ brunton refresh              force-refresh the catalog caches
     aliases: sync
 brunton ui                   interactive terminal UI (browse, install, update)
 brunton gui                  web GUI/PWA at 127.0.0.1:9999 (installable standalone)
-brunton service install      user systemd service for the GUI (also: uninstall, status)
+brunton service install      user systemd service for the GUI (also: restart, status, uninstall)
 brunton self-uninstall       remove Brunton itself (keeps installed apps)
 brunton --force …            reinstall even if the identical file is installed
 brunton --yes                skip confirmation when installing by catalog name
