@@ -2,7 +2,8 @@
 # Builds signed apt, rpm and pacman repositories from dist/ into a folder.
 #   tests/build-repos.sh docs/repos <gpg key id>
 # Only the newest build is kept: the folder is committed, and packages are large.
-# Needs dpkg-dev apt-utils createrepo-c pacman-package-manager xz-utils gnupg.
+# Needs dpkg-dev apt-utils createrepo-c pacman-package-manager libarchive-tools
+# xz-utils gnupg.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 out="$1" key="$2"

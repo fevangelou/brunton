@@ -43,7 +43,7 @@ jobs:
       - name: Install packaging tools
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq dpkg-dev apt-utils createrepo-c pacman-package-manager xz-utils gnupg
+          sudo apt-get install -y -qq dpkg-dev apt-utils createrepo-c pacman-package-manager libarchive-tools xz-utils gnupg
           GOBIN="$RUNNER_TEMP/bin" go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.2
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
 
