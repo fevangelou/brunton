@@ -67,7 +67,12 @@
   .search input:focus-visible { outline-offset: 0; outline-width: 2px; }
   .search input::-webkit-search-cancel-button { display: none; }
   .search button { position: absolute; right: 1rem; top: 50%; translate: 0 -50%; }
-  #status { grid-column: 1 / -1; min-height: 1.5em; overflow-wrap: anywhere; }
+  /* the browser enforces limits on this one: contrast, 1em padding, no shrinking */
+  #install { font: 650 1rem/1.4 var(--sans); color: var(--ink); background-color: var(--paper);
+             border: 2px solid var(--ink); border-radius: 0; }
+  .getapp { justify-self: end; display: flex; align-items: center; gap: 1rem; }
+  @media not all and (display-mode: browser) { .getapp { display: none; } } /* already running as an app */
+  #status { align-self: start; min-height: 1.5em; overflow-wrap: anywhere; }
 
   main { flex: 1; padding-block: clamp(1.75rem, 4vw, 3rem) 3rem; }
   .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 2rem; margin-bottom: .75rem; }
@@ -135,6 +140,7 @@
     .masthead { grid-template-columns: minmax(0, 1fr); }
     .logo { max-width: 320px; }
     .search { grid-row: 3; margin-top: .5rem; }
+    .getapp { justify-self: stretch; justify-content: space-between; }
     .app, .many .app { grid-template-columns: 56px 1fr; gap: 0 1rem; align-items: start; }
     .icon, .many .icon { width: 56px; height: 56px; font-size: 1.9rem; }
     .app .acts { grid-column: 2; margin-top: 1rem; }
@@ -161,6 +167,11 @@
       <button class="link" id="clear" data-act="clear" hidden>Clear</button>
     </div>
     <span class="mono" id="status" role="status"></span>
+    <!-- Browser-drawn install button (Chromium 158+). Others show the content:
+         a button driven by beforeinstallprompt, or nothing at all. The browser
+         labels it just "Install", so say what it installs. -->
+    <div class="getapp" id="getapp" hidden><span>Use Brunton as a desktop app</span>
+      <install id="install"><button class="btn" id="install-old">Install</button></install></div>
   </div>
 </header>
 
@@ -448,6 +459,21 @@ document.addEventListener('error', e => {
 }, true);
 addEventListener('resize', fitBars);
 document.fonts.ready.then(fitBars);
+
+// --- install Brunton itself as an app ---
+if ('HTMLInstallElement' in window) {
+  $('getapp').hidden = false;
+  $('install').addEventListener('installresult', e => {
+    if (e.result === 'success') { $('getapp').hidden = true; toast('Brunton is installed as an app. Open it from your app menu.'); }
+    else if (e.result !== 'aborted') toast('The browser could not install Brunton. Try its own menu instead.', true);
+  });
+} else {
+  addEventListener('beforeinstallprompt', e => {
+    e.preventDefault();
+    $('getapp').hidden = false;
+    $('install-old').onclick = async () => { e.prompt(); if ((await e.userChoice).outcome === 'accepted') $('getapp').hidden = true; };
+  });
+}
 
 status();
 loadInstalled().then(status);

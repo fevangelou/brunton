@@ -140,6 +140,32 @@ func TestGUIServesBrandAssets(t *testing.T) {
 	}
 }
 
+// A browser that cached an old icon must pick up the new one: icon URLs
+// change with their content, and everything is revalidated.
+func TestGUIAssetURLsChangeWithTheirContent(t *testing.T) {
+	versioned := regexp.MustCompile(`/(?:icon-192\.png|icon-512\.png|favicon\.svg)(\?v=[0-9a-f]{8})?"`)
+	for _, page := range []string{"/", "/manifest.json"} {
+		res := guiGet(page, nil)
+		body, _ := io.ReadAll(res.Body)
+		refs := versioned.FindAllStringSubmatch(string(body), -1)
+		if len(refs) < 2 {
+			t.Errorf("%s: found %d icon references", page, len(refs))
+		}
+		for _, r := range refs {
+			if r[1] == "" {
+				t.Errorf("%s: unversioned %s", page, r[0])
+			}
+		}
+		if cc := res.Header.Get("Cache-Control"); cc != "no-cache" {
+			t.Errorf("%s Cache-Control = %q", page, cc)
+		}
+	}
+	res := guiGet("/icon-192.png", nil)
+	if res.Header.Get("Cache-Control") != "no-cache" || res.Header.Get("ETag") == "" {
+		t.Errorf("icon headers = %v, want no-cache with an ETag", res.Header)
+	}
+}
+
 func TestGUIExposesVersion(t *testing.T) {
 	args, ok := guiArgs(httptest.NewRequest("GET", "/api/version", nil))
 	if !ok || strings.Join(args, " ") != "--version" {

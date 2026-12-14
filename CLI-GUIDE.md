@@ -249,7 +249,8 @@ brunton refresh
 
 Serves an embedded single-page app at **http://127.0.0.1:9999/** (loopback
 only) and opens your browser. Installable as a **standalone-window app**
-from Chrome/Edge/Brave (manifest + service worker; the API is never cached).
+from Chrome/Edge/Brave: use the Install button at the top of the page
+(manifest + service worker; the API is never cached).
 
 ```bash
 brunton gui                    # port 9999, opens browser

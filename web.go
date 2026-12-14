@@ -7,7 +7,9 @@ package main
 // action is a subprocess call to this same binary. Stdlib only.
 
 import (
+	"bytes"
 	"crypto/rand"
+	"crypto/sha256"
 	"embed"
 	"encoding/hex"
 	"encoding/json"
@@ -19,6 +21,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 )
 
 //go:embed web/index.html
@@ -170,6 +173,29 @@ func guiHandler(token string) http.Handler {
 	}
 
 	mux := http.NewServeMux()
+	// Static files are revalidated by ETag, and the shell refers to them by
+	// content-versioned URL, so a changed icon is never served from a cache
+	// (browsers also re-check an installed app's icon only if its URL changes).
+	var versioned []string
+	for _, as := range guiAssets {
+		data, err := guiFiles.ReadFile(as.file)
+		if err != nil {
+			die("missing embedded asset: %v", err)
+		}
+		sum := sha256.Sum256(data)
+		hash := hex.EncodeToString(sum[:4])
+		if !strings.HasPrefix(as.path, "/fonts/") { // the css and preload URLs must stay identical
+			versioned = append(versioned, `"`+as.path+`"`, `"`+as.path+"?v="+hash+`"`)
+		}
+		mux.HandleFunc(as.path, func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", as.typ)
+			w.Header().Set("Cache-Control", "no-cache")
+			w.Header().Set("ETag", `"`+hash+`"`)
+			http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(data))
+		})
+	}
+	version := strings.NewReplacer(versioned...)
+	index, manifest := version.Replace(webIndex), version.Replace(webManifest)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/" {
 			http.NotFound(w, r)
@@ -185,11 +211,12 @@ func guiHandler(token string) http.Handler {
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-cache")
-		fmt.Fprint(w, webIndex)
+		fmt.Fprint(w, index)
 	})
 	mux.HandleFunc("/manifest.json", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/manifest+json")
-		fmt.Fprint(w, webManifest)
+		w.Header().Set("Cache-Control", "no-cache")
+		fmt.Fprint(w, manifest)
 	})
 	mux.HandleFunc("/sw.js", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/javascript")
@@ -197,17 +224,6 @@ func guiHandler(token string) http.Handler {
 		w.Header().Set("Service-Worker-Allowed", "/")
 		fmt.Fprint(w, webSW)
 	})
-	for _, as := range guiAssets {
-		data, err := guiFiles.ReadFile(as.file)
-		if err != nil {
-			die("missing embedded asset: %v", err)
-		}
-		mux.HandleFunc(as.path, func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Content-Type", as.typ)
-			w.Header().Set("Cache-Control", "public, max-age=86400")
-			w.Write(data)
-		})
-	}
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		// Hardening (independent of the token):
