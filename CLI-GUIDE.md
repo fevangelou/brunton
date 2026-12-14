@@ -217,6 +217,11 @@ back to the recorded one:
 5. **Fallback**: re-fetches the recorded source URL as-is. Identical
    content → no-op; newer content → in-place upgrade.
 
+If check 1, 2 or 3 applies but fails (GitHub rate limit, missing catalog
+entry, no installable asset in the new release) and nothing else finds a
+source, Brunton reports the error instead of re-fetching the old URL and
+calling the app current.
+
 With no recorded URL:
 
 - **`self` updater, AppImage**: the app updates itself; nothing to do.
