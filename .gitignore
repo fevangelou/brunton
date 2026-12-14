@@ -1,0 +1,6 @@
+# Build artifact (distribute via GitHub Releases, or commit deliberately)
+/brunton
+/brunton-arm64
+
+/AGENTS.md
+

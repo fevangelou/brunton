@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#14161a">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" type="image/png" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<title>Brunton</title>
+<style>
+  :root {
+    --bg: #14161a; --panel: #1d2026; --border: #2c313a;
+    --text: #d7dae0; --dim: #8b929e; --accent: #4dd0e1;
+    --green: #66bb6a; --yellow: #ffca28; --red: #ef5350;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { display: flex; align-items: center; gap: 16px; padding: 14px 22px;
+           border-bottom: 1px solid var(--border); background: var(--panel); }
+  header h1 { margin: 0; font-size: 18px; color: var(--accent); letter-spacing: .5px; }
+  header .ver { color: var(--dim); font-size: 12px; }
+  nav { display: flex; gap: 8px; margin-left: 12px; }
+  nav button, .btn { background: transparent; color: var(--text); border: 1px solid var(--border);
+           border-radius: 6px; padding: 6px 14px; cursor: pointer; font-size: 13px; }
+  nav button.active { border-color: var(--accent); color: var(--accent); }
+  .btn:hover, nav button:hover { border-color: var(--accent); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #10222a; font-weight: 600; }
+  .btn.danger { color: var(--red); border-color: var(--red); }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .spacer { flex: 1; }
+  main { padding: 20px 22px; max-width: 1060px; margin: 0 auto; }
+  .toolbar { display: flex; gap: 10px; margin-bottom: 14px; align-items: center; }
+  input[type=text] { flex: 1; background: var(--panel); border: 1px solid var(--border);
+           color: var(--text); border-radius: 6px; padding: 9px 12px; font-size: 14px; outline: none; }
+  input[type=text]:focus { border-color: var(--accent); }
+  select { background: var(--panel); color: var(--text); border: 1px solid var(--border);
+           border-radius: 6px; padding: 8px; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; color: var(--dim); font-weight: 500; font-size: 12px;
+       text-transform: uppercase; letter-spacing: .6px; padding: 8px 10px;
+       border-bottom: 1px solid var(--border); }
+  td { padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  tr.clickable { cursor: pointer; }
+  tr.clickable:hover td { background: var(--panel); }
+  .tag { display: inline-block; padding: 1px 9px; border-radius: 10px; font-size: 12px; }
+  .tag.self { background: #1b3a26; color: var(--green); }
+  .tag.zsync { background: #173a44; color: var(--accent); }
+  .tag.manual { background: #3d3315; color: var(--yellow); }
+  .tag.cat { background: var(--panel); border: 1px solid var(--border); color: var(--dim); }
+  .desc { color: var(--dim); font-size: 13px; max-width: 480px; overflow: hidden;
+          text-overflow: ellipsis; white-space: nowrap; }
+  .empty { color: var(--dim); padding: 30px; text-align: center; }
+  .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: flex;
+              align-items: center; justify-content: center; z-index: 10; }
+  .modal { background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+           padding: 22px; width: min(640px, 92vw); max-height: 84vh; overflow: auto; }
+  .modal h2 { margin: 0 0 12px; color: var(--accent); font-size: 17px; }
+  .kv { display: grid; grid-template-columns: 110px 1fr; gap: 5px 12px; margin-bottom: 14px; }
+  .kv .k { color: var(--dim); }
+  .kv .v { word-break: break-all; }
+  .modal .actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 16px; }
+  .src { background: var(--bg); border: 1px solid var(--border); border-radius: 6px;
+         padding: 9px 12px; font-size: 12px; word-break: break-all; color: var(--accent); }
+  #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+           background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+           padding: 10px 18px; display: none; z-index: 20; max-width: 80vw; }
+  #toast.err { border-color: var(--red); color: var(--red); }
+  #toast.ok { border-color: var(--green); }
+  #busy { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: none;
+          align-items: center; justify-content: center; z-index: 15; flex-direction: column; gap: 14px; }
+  .spin { width: 34px; height: 34px; border: 3px solid var(--border); border-top-color: var(--accent);
+          border-radius: 50%; animation: sp 1s linear infinite; }
+  @keyframes sp { to { transform: rotate(360deg); } }
+  footer { color: var(--dim); font-size: 12px; text-align: center; padding: 18px; }
+  a { color: var(--accent); text-decoration: none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Brunton</h1><span class="ver" id="ver"></span>
+  <nav>
+    <button id="tab-installed" class="active" onclick="showTab('installed')">Installed</button>
+    <button id="tab-search" onclick="showTab('search')">Search</button>
+  </nav>
+  <div class="spacer"></div>
+  <button class="btn" onclick="refreshCatalogs()">Refresh catalogs</button>
+  <button class="btn primary" onclick="confirmUpdateAll()">Update all</button>
+</header>
+<main>
+  <section id="view-installed">
+    <table>
+      <thead><tr><th>App</th><th>Version</th><th>Update</th><th>Source</th><th></th></tr></thead>
+      <tbody id="installed-rows"></tbody>
+    </table>
+    <div class="empty" id="installed-empty" style="display:none">
+      Nothing installed yet — open <b>Search</b> to browse the catalogs.
+    </div>
+  </section>
+  <section id="view-search" style="display:none">
+    <div class="toolbar">
+      <input type="text" id="q" placeholder="Search ~15,000 apps across official, google and am catalogs…"
+             oninput="debouncedSearch()">
+      <select id="hub" onchange="doSearch()">
+        <option value="">all hubs</option>
+        <option value="official">official</option>
+        <option value="google">google</option>
+        <option value="am">am</option>
+      </select>
+    </div>
+    <table>
+      <thead><tr><th>Name</th><th>Hub</th><th>Description</th><th></th></tr></thead>
+      <tbody id="search-rows"></tbody>
+    </table>
+    <div class="empty" id="search-empty">Type to search. Results show the hub each entry comes from.</div>
+  </section>
+</main>
+<footer>Brunton · local session on 127.0.0.1 · <a href="https://brunton.nuevvo.com">brunton.nuevvo.com</a></footer>
+
+<div class="modal-bg" id="modal-bg" style="display:none" onclick="if(event.target===this)closeModal()">
+  <div class="modal" id="modal"></div>
+</div>
+<div id="busy"><div class="spin"></div><div id="busy-label">Working…</div></div>
+<div id="toast"></div>
+
+<script>
+const token = new URLSearchParams(location.search).get('token') || '';
+const $ = id => document.getElementById(id);
+let searchTimer = null, currentTab = 'installed';
+
+async function api(path, opts = {}) {
+  const sep = path.includes('?') ? '&' : '?';
+  const res = await fetch(path + sep + 'token=' + encodeURIComponent(token), opts);
+  const data = await res.json().catch(() => ({ error: 'bad response' }));
+  if (!res.ok) throw new Error(data.error || res.statusText);
+  return data;
+}
+function post(path, body) {
+  return api(path, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                     body: JSON.stringify(body) });
+}
+function toast(msg, cls) {
+  const t = $('toast');
+  t.textContent = msg; t.className = cls || 'ok'; t.style.display = 'block';
+  clearTimeout(t._h); t._h = setTimeout(() => t.style.display = 'none', 5000);
+}
+function busy(label, on) {
+  $('busy-label').textContent = label;
+  $('busy').style.display = on ? 'flex' : 'none';
+}
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function updateTag(m) {
+  return `<span class="tag ${esc(m)}">${esc(m)}</span>`;
+}
+
+function showTab(tab) {
+  currentTab = tab;
+  $('view-installed').style.display = tab === 'installed' ? '' : 'none';
+  $('view-search').style.display = tab === 'search' ? '' : 'none';
+  $('tab-installed').classList.toggle('active', tab === 'installed');
+  $('tab-search').classList.toggle('active', tab === 'search');
+  if (tab === 'installed') loadInstalled();
+  if (tab === 'search') $('q').focus();
+}
+
+async function loadInstalled() {
+  try {
+    const apps = await api('/api/ls');
+    const rows = $('installed-rows');
+    rows.innerHTML = apps.map(a => `
+      <tr class="clickable" onclick="openInfo('${esc(a.id)}')">
+        <td><b>${esc(a.name)}</b><br><span class="desc">${esc(a.id)}</span></td>
+        <td>${esc(a.version || '?')}</td>
+        <td>${updateTag(a.update?.method || 'manual')}</td>
+        <td><span class="tag cat">${esc(a.catalog || (a.source_url ? 'url' : 'local'))}</span></td>
+        <td onclick="event.stopPropagation()">
+          <button class="btn" onclick="confirmUpdate('${esc(a.id)}','${esc(a.name)}')">Update</button>
+          <button class="btn danger" onclick="confirmRemove('${esc(a.id)}','${esc(a.name)}')">Remove</button>
+        </td>
+      </tr>`).join('');
+    $('installed-empty').style.display = apps.length ? 'none' : '';
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+function debouncedSearch() {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(doSearch, 220);
+}
+async function doSearch() {
+  const q = $('q').value.trim();
+  if (!q) { $('search-rows').innerHTML = ''; $('search-empty').style.display = ''; return; }
+  try {
+    const hub = $('hub').value;
+    const hits = await api('/api/search?q=' + encodeURIComponent(q) + (hub ? '&hub=' + hub : ''));
+    $('search-empty').style.display = hits.length ? 'none' : '';
+    $('search-empty').textContent = hits.length ? '' : 'No matches.';
+    $('search-rows').innerHTML = hits.slice(0, 60).map(h => `
+      <tr class="clickable" onclick="openInfo('${esc(h.name)}')">
+        <td><b>${esc(h.name)}</b></td>
+        <td><span class="tag cat">${esc(h.catalog)}</span></td>
+        <td class="desc">${esc(h.description)}</td>
+        <td onclick="event.stopPropagation()">
+          <button class="btn primary" onclick="openInfo('${esc(h.name)}')">Details</button>
+        </td>
+      </tr>`).join('');
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+async function openInfo(name) {
+  try {
+    const d = await api('/api/info?app=' + encodeURIComponent(name));
+    let kv = '';
+    const row = (k, v) => { if (v) kv += `<div class="k">${k}</div><div class="v">${v}</div>`; };
+    if (d.installed && d.app) {
+      const a = d.app;
+      row('Version', esc(a.version || '?'));
+      row('Update', updateTag(a.update?.method || 'manual'));
+      row('Catalog', esc(a.catalog || '—'));
+      row('Source', a.source_url ? `<span class="src">${esc(a.source_url)}</span>` : 'local file');
+      row('Format', esc(a.format || 'appimage'));
+    } else {
+      row('Hub', `<span class="tag cat">${esc(d.catalog)}</span>`);
+      row('Description', esc(d.description));
+      row('Author', esc(d.author));
+      row('License', esc(d.license));
+      row('Repo', d.github ? `<a href="https://github.com/${esc(d.github)}" target="_blank">${esc(d.github)}</a>` : '');
+      if (d.release) {
+        row('Version', esc(d.release.version));
+        row('Assets', d.release.assets.map(a =>
+          `<div class="src">${esc(a.url)}${a.size ? ` <span style="color:var(--dim)">(${(a.size/1048576).toFixed(1)} MB)</span>` : ''}</div>`).join(''));
+      }
+      if (d.resolveError) row('Resolve', `<span style="color:var(--red)">${esc(d.resolveError)}</span>`);
+    }
+    const installable = !d.installed && d.release && d.release.assets.length;
+    $('modal').innerHTML = `
+      <h2>${esc(d.name || name)}</h2>
+      <div class="kv">${kv}</div>
+      <div class="actions">
+        <button class="btn" onclick="closeModal()">Close</button>
+        ${d.installed ? `
+          <button class="btn" onclick="confirmUpdate('${esc(d.app.id)}','${esc(d.name)}')">Update</button>
+          <button class="btn danger" onclick="confirmRemove('${esc(d.app.id)}','${esc(d.name)}')">Remove</button>` : ''}
+        ${installable ? `<button class="btn primary" onclick="confirmInstall('${esc(d.name)}')">Install…</button>` : ''}
+      </div>`;
+    $('modal-bg').style.display = 'flex';
+  } catch (e) { toast(e.message, 'err'); }
+}
+function closeModal() { $('modal-bg').style.display = 'none'; }
+
+function confirmBox(title, bodyHtml, okLabel, onOk) {
+  $('modal').innerHTML = `
+    <h2>${title}</h2>${bodyHtml}
+    <div class="actions">
+      <button class="btn" onclick="closeModal()">Cancel</button>
+      <button class="btn primary" id="confirm-ok">${okLabel}</button>
+    </div>`;
+  $('confirm-ok').onclick = onOk;
+  $('modal-bg').style.display = 'flex';
+}
+
+async function confirmInstall(name) {
+  try {
+    const d = await api('/api/info?app=' + encodeURIComponent(name));
+    const src = d.release?.assets?.[0]?.url || '';
+    confirmBox('Install ' + esc(name),
+      `<p>Download and install from:</p><div class="src">${esc(src)}</div>
+       ${d.catalog === 'am' ? '<p style="color:var(--yellow)">AM community build — may be unofficial.</p>' : ''}`,
+      'Install', async () => {
+        closeModal(); busy('Installing ' + name + '…', true);
+        try {
+          const r = await post('/api/add', { target: name });
+          toast(`${name}: ${r.action}`, 'ok');
+        } catch (e) { toast(e.message, 'err'); }
+        busy('', false); loadInstalled();
+      });
+  } catch (e) { toast(e.message, 'err'); }
+}
+function confirmUpdate(id, name) {
+  confirmBox('Update ' + esc(name),
+    '<p>Re-resolve the newest source and upgrade in place. User settings are kept.</p>',
+    'Update', async () => {
+      closeModal(); busy('Updating ' + name + '…', true);
+      try {
+        const r = await post('/api/update', { target: id });
+        toast(`${name}: ${r.status}`, 'ok');
+      } catch (e) { toast(e.message, 'err'); }
+      busy('', false); loadInstalled();
+    });
+}
+function confirmUpdateAll() {
+  confirmBox('Update all apps',
+    '<p>Update every installed app. Failures are isolated per app; a summary follows.</p>',
+    'Update all', async () => {
+      closeModal(); busy('Updating all apps…', true);
+      try {
+        const r = await post('/api/update', { all: true });
+        const counts = {};
+        r.forEach(x => counts[x.status] = (counts[x.status] || 0) + 1);
+        toast(Object.entries(counts).map(([k, v]) => `${v} ${k}`).join(' · '), 'ok');
+      } catch (e) { toast(e.message, 'err'); }
+      busy('', false); loadInstalled();
+    });
+}
+function confirmRemove(id, name) {
+  confirmBox('Remove ' + esc(name),
+    '<p>Removes the app files, menu entry, icons and launcher. <b>User settings are kept.</b></p>',
+    'Remove', async () => {
+      closeModal(); busy('Removing ' + name + '…', true);
+      try {
+        await post('/api/rm', { target: id });
+        toast(name + ' removed', 'ok');
+      } catch (e) { toast(e.message, 'err'); }
+      busy('', false); loadInstalled();
+    });
+}
+async function refreshCatalogs() {
+  busy('Refreshing catalogs…', true);
+  try {
+    const r = await post('/api/refresh', {});
+    toast(`official ${r.official} · am ${r.am} · google ${r.google}`, 'ok');
+  } catch (e) { toast(e.message, 'err'); }
+  busy('', false);
+}
+
+api('/api/ls').then(() => {}).catch(e => toast(e.message, 'err'));
+fetch('/?token=' + encodeURIComponent(token)).then(() => {});
+$('ver').textContent = 'local app manager';
+loadInstalled();
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
