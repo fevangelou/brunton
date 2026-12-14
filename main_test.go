@@ -355,3 +355,42 @@ func TestBundleIconLandsInFolderTheDesktopSearches(t *testing.T) {
 		t.Errorf("installed %v, want [512x512/apps/app.png]", got)
 	}
 }
+
+// The front-ends must be able to show everything "brunton info" prints.
+func TestInfoJSONIncludesWhereThingsAre(t *testing.T) {
+	sandbox(t)
+	useJSON(t)
+	seedInstalled(t, "app", `{"id":"app","name":"App","appimage_filename":"App.AppImage","icons":["512x512/apps/app.png"]}`)
+	os.WriteFile(filepath.Join(appsRoot(), "app", "App.AppImage"), []byte("12345"), 0o755)
+	os.MkdirAll(applicationsDir(), 0o755)
+	os.WriteFile(filepath.Join(applicationsDir(), "app.desktop"),
+		[]byte("[Desktop Entry]\nType=Application\nName=App\nComment=Does things\nMimeType=x-scheme-handler/app;\n"), 0o644)
+	cmdInfo("app", "")
+	d, ok := jsonResult.(map[string]any)["details"].(appDetails)
+	if !ok {
+		t.Fatalf("no details in %v", jsonResult)
+	}
+	if d.App != filepath.Join(appsRoot(), "app", "App.AppImage") || d.Size != 5 || d.Missing {
+		t.Errorf("app = %q size %d missing %v", d.App, d.Size, d.Missing)
+	}
+	if d.MenuEntry != filepath.Join(applicationsDir(), "app.desktop") || d.Comment != "Does things" || d.MimeTypes != "x-scheme-handler/app" {
+		t.Errorf("menu entry = %q, %q, %q", d.MenuEntry, d.Comment, d.MimeTypes)
+	}
+	if len(d.Launchers) != 1 || d.Launchers[0] != filepath.Join(binDir(), "app") {
+		t.Errorf("launchers = %v", d.Launchers)
+	}
+	if len(d.Icons) != 1 || d.Icons[0] != filepath.Join(iconsDir(), "512x512/apps/app.png") {
+		t.Errorf("icons = %v", d.Icons)
+	}
+}
+
+func TestDetailsOfCLIToolsHaveNoMenuEntry(t *testing.T) {
+	sandbox(t)
+	d := detailsOf(installedApp{dir: filepath.Join(appsRoot(), "tools"), meta: &metadata{ID: "tools", Format: "zip", Bins: []string{"adb", "fastboot"}}})
+	if d.MenuEntry != "" || len(d.Launchers) != 2 || d.Launchers[0] != filepath.Join(binDir(), "adb") {
+		t.Errorf("details = %+v", d)
+	}
+	if d.App != filepath.Join(appsRoot(), "tools", "app") || !d.Missing {
+		t.Errorf("app = %q missing %v, want the (missing) app folder", d.App, d.Missing)
+	}
+}

@@ -103,6 +103,8 @@
          padding: .8rem .75rem; margin-inline: -.75rem; border-top: 1px solid var(--line); cursor: pointer; }
   .hit:hover, .hit:focus-within { background: var(--wash); }
   .hit .name { font-size: 1.125rem; font-weight: 800; }
+  .hit .name { display: inline; margin-right: .75rem; }
+  .tag { display: inline-block; background: var(--ink); color: var(--paper); padding: 0 .5em; font: 700 .8125rem/1.6 var(--sans); vertical-align: .1em; }
   .hit p { margin: 0; color: var(--soft); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .hit .mono { text-align: right; }
   .say { max-width: 60ch; font-size: 1.125rem; }
@@ -123,17 +125,20 @@
   @media not all and (display-mode: browser) { .getapp { display: none; } } /* already running as an app */
 
   /* --- dialog ------------------------------------------------------------ */
-  dialog { width: min(680px, 100% - 2rem); max-height: 88vh; overflow: auto; padding: clamp(1.25rem, 4vw, 2.25rem);
+  dialog { width: min(760px, 100% - 2rem); max-height: 88vh; overflow: auto; --pad: clamp(1.25rem, 4vw, 2.25rem); padding: var(--pad) var(--pad) 0;
            border: 2px solid var(--ink); background: var(--paper); color: var(--ink); }
   dialog::backdrop { background: rgb(0 0 0 / .72); }
   dialog h2 { font-size: clamp(1.5rem, 5vw, 2.25rem); overflow-wrap: anywhere; }
   dialog .bar { margin: .5rem 0 1.25rem; }
   dialog p { margin: 0 0 1rem; max-width: 60ch; }
+  h3 { margin: 1.5rem 0 .6rem; padding-top: 1rem; border-top: 1px solid var(--line); font-size: 1.0625rem; font-weight: 700; line-height: 1.3; }
   dl { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: .5rem 1.25rem; margin: 0; }
   dt { color: var(--soft); }
   dd { margin: 0; overflow-wrap: anywhere; }
   .src { background: var(--wash); padding: .6rem .8rem; overflow-wrap: anywhere; }
-  dialog .acts { justify-content: flex-end; flex-wrap: wrap; margin-top: 1.75rem; }
+  /* always reachable, however long the details are */
+  dialog .acts { position: sticky; bottom: 0; justify-content: flex-end; flex-wrap: wrap; margin-top: .75rem;
+                 padding-block: 1rem var(--pad); background: var(--paper); }
 
   #toast { position: fixed; z-index: 5; right: 1.25rem; bottom: 4.25rem; width: min(26rem, 100% - 2.5rem);
            background: var(--ink); color: var(--paper); }
@@ -384,15 +389,17 @@ async function search() {
   try { hits = await api('/api/search?q=' + encodeURIComponent(q) + (hub ? '&hub=' + hub : '')); }
   catch (e) { if (mine === seq) { found = 'search failed'; status(); if (!e.offline) toast(e.message, true); } return; }
   if (mine !== seq) return; // a newer query is on its way
-  const have = new Set(apps.filter(a => a.catalog).map(a => a.catalog + ':' + a.catalog_id));
+  // same rule as "brunton info hub:name": an app installed from a link or file counts by name
+  const same = (x, y) => String(x).toLowerCase() === String(y).toLowerCase();
+  const isInstalled = h => apps.some(a => a.catalog ? a.catalog === h.catalog && same(a.catalog_id, h.name) : same(a.id, h.name) || same(a.name, h.name));
   found = hits.length ? plural(hits.length, 'app found', 'apps found') : 'no apps found';
   first = hits.length ? hits[0].catalog + ':' + hits[0].name : null;
   $('hits').innerHTML = hits.slice(0, 60).map(h => {
     const ref = h.catalog + ':' + h.name;
     return `<li class="hit" data-act="info" data-id="${esc(ref)}">
-      <button class="name display">${esc(h.name)}</button>
+      <div><button class="name display">${esc(h.name)}</button>${isInstalled(h) ? '<span class="tag">Installed</span>' : ''}</div>
       <p>${esc(h.description)}</p>
-      <span class="mono">${have.has(ref) ? 'Installed' : esc(HUBS[h.catalog] || h.catalog)}</span></li>`;
+      <span class="mono">${esc(HUBS[h.catalog] || h.catalog)}</span></li>`;
   }).join('') + (hits.length > 60 ? `<li class="more">Showing the first 60. Keep typing to narrow it down.</li>`
     : hits.length ? '' : `<li class="say more">Try a shorter name${hub ? ', or search all catalogs' : ''}. You can also paste a download link.</li>`);
   status();
@@ -418,12 +425,19 @@ async function openInfo(ref) {
   catch (e) { if (mine === looking && $('dlg').open) sheet('Could not open this app', `<p>${esc(e.message)}</p>`, CLOSE, true); return; }
   if (mine !== looking || !$('dlg').open) return;
   if (d.installed) {
-    const a = d.app;
-    return sheet(a.name, rows([
-      ['Version', esc(a.version)], ['Updates', updates(a)], ['Source', esc(origin(a))],
-      ['Link', a.source_url && `<span class="mono">${esc(a.source_url)}</span>`],
-      ['Installed', esc(day(a.installed_at))], ['Last updated', esc(day(a.updated_at))],
-      ['Commands', a.bins?.length && `<span class="mono">${esc(a.bins.join(', '))}</span>`],
+    const a = d.app, f = d.details, path = p => p && `<span class="mono">${esc(p)}</span>`;
+    const paths = list => list.map(p => `<div>${path(p)}</div>`).join('');
+    const size = f.missing ? ' <b>This file is missing. Install the app again to repair it.</b>' : f.size ? ` (${(f.size / 1048576).toFixed(1)} MB)` : '';
+    return sheet(a.name, (f.comment ? `<p>${esc(f.comment)}</p>` : '') + rows([
+      ['Version', esc(a.version)], ['Updates', { 'Updates itself': 'By itself', 'Updates from here': 'From here, with the Update button', 'Updates with AppImageUpdate': 'With AppImageUpdate' }[updates(a)] || 'Needs a newer file'],
+      ['Source', esc(origin(a))], ['Installed', esc(day(a.installed_at))], ['Last updated', esc(day(a.updated_at))],
+    ]) + '<h3>On this computer</h3>' + rows([
+      [f.size || !bundle(a) ? 'App' : 'App folder', path(f.app) + size], ['Program', path(f.binary)], ['Menu entry', path(f.menuEntry)],
+      [f.launchers.length > 1 ? 'Commands' : 'Command', paths(f.launchers)], [f.icons.length > 1 ? 'Icons' : 'Icon', paths(f.icons)],
+      ['Opens', path((f.mimeTypes || '').split(';').join(', '))],
+    ]) + '<h3>Where it came from</h3>' + rows([
+      ['Link', path(a.source_url)], ['File', path(f.sourceFile)], ['Catalog entry', path(a.catalog && a.catalog + ':' + a.catalog_id)],
+      ['Update feed', path(a.update?.feed_url)], ['Updater', path(a.update?.mechanism)], ['Channel', path(a.update?.channel)], ['Update info', path(a.update_info)], ['SHA-256', path(a.sha256)],
     ]), CLOSE + opButton('ask-remove', 'Remove', a.id, a.name) + opButton('ask-update', 'Update', a.id, a.name, true), !hands(a));
   }
   const asset = d.release?.assets?.find(x => x.url === d.installUrl);

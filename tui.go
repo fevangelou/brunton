@@ -49,6 +49,7 @@ func (h tuiHit) ref() string { return h.Catalog + ":" + h.Name }
 type tuiDetail struct {
 	Installed    bool            `json:"installed"`
 	App          *tuiApp         `json:"app"`
+	Details      *appDetails     `json:"details"`
 	Name         string          `json:"name"`
 	Catalog      string          `json:"catalog"`
 	Description  string          `json:"description"`
@@ -532,6 +533,18 @@ func (m tuiModel) View() string {
 			}
 			if a.Catalog != "" {
 				b.WriteString(fmt.Sprintf("  catalog    : %s\n", a.Catalog))
+			}
+			if f := d.Details; f != nil {
+				b.WriteString(fmt.Sprintf("  app        : %s\n", f.App))
+				if f.MenuEntry != "" {
+					b.WriteString(fmt.Sprintf("  menu entry : %s\n", f.MenuEntry))
+				}
+				for _, l := range f.Launchers {
+					b.WriteString(fmt.Sprintf("  launcher   : %s\n", l))
+				}
+				if n := len(f.Icons); n > 0 {
+					b.WriteString(fmt.Sprintf("  icon       : %s\n", f.Icons[n-1]))
+				}
 			}
 		} else {
 			if d.Description != "" {

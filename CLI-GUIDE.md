@@ -274,6 +274,9 @@ preflight, so malicious web pages cannot fire "simple request"
 installs/removes). The token additionally protects against **other local
 users** on multi-user machines, where 127.0.0.1 is shared.
 
+Click an installed app for the same details as `brunton info`: its files,
+menu entry, command, icons and source.
+
 The installed web app is only a window: it needs Brunton running. Right
 after installing it, the page offers to start Brunton at login (the same as
 `brunton service install`; the `brunton gui` you have open hands over to the

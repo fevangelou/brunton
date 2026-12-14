@@ -304,3 +304,14 @@ func TestTUIUpdateAllReportsFailures(t *testing.T) {
 		t.Errorf("status = %q (error %v), want B's failure shown", m.status, m.statusErr)
 	}
 }
+
+func TestTUIDetailShowsWhereThingsAre(t *testing.T) {
+	d := &tuiDetail{Name: "App", Installed: true, App: &tuiApp{ID: "app", Name: "App"}, Details: &appDetails{
+		App: "/x/App.AppImage", MenuEntry: "/x/app.desktop", Launchers: []string{"/x/bin/app"}, Icons: []string{"/x/app.png"}}}
+	view := tuiModel{mode: "detail", detail: d}.View()
+	for _, want := range []string{d.Details.App, d.Details.MenuEntry, d.Details.Launchers[0], d.Details.Icons[0]} {
+		if !strings.Contains(view, want) {
+			t.Errorf("detail view lacks %s", want)
+		}
+	}
+}

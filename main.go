@@ -3518,7 +3518,7 @@ func cmdInfo(name string, hub string) {
 	// an explicit hub asks about that hub: skip an install known to be from another
 	if a := findInstalled(base); a != nil && (hub == "" || a.meta.Catalog == "" || a.meta.Catalog == hub) {
 		if jsonMode {
-			jsonResult = map[string]any{"installed": true, "name": a.meta.Name, "app": a.meta}
+			jsonResult = map[string]any{"installed": true, "name": a.meta.Name, "app": a.meta, "details": detailsOf(*a)}
 		} else {
 			printInstalledInfo(*a)
 		}
@@ -3563,7 +3563,59 @@ func cmdInfo(name string, hub string) {
 	}
 }
 
+// appDetails is what is derived from disk rather than recorded: where an
+// installed app's files are, and what its menu entry declares.
+type appDetails struct {
+	App        string   `json:"app"`              // the AppImage, or the folder of an extracted bundle
+	Size       int64    `json:"size,omitempty"`   // AppImage only
+	Missing    bool     `json:"missing"`          // App no longer exists
+	Binary     string   `json:"binary,omitempty"` // bundles: the program the launcher starts
+	MenuEntry  string   `json:"menuEntry,omitempty"`
+	Launchers  []string `json:"launchers"`
+	Icons      []string `json:"icons"`
+	SourceFile string   `json:"sourceFile,omitempty"` // local file it was installed from, if still there
+	MimeTypes  string   `json:"mimeTypes,omitempty"`
+	Comment    string   `json:"comment,omitempty"`
+}
+
+func detailsOf(a installedApp) appDetails {
+	m := a.meta
+	d := appDetails{Launchers: []string{}, Icons: []string{}}
+	if len(m.Bins) > 0 || m.Format == "tar" || m.Format == "zip" {
+		d.App = filepath.Join(a.dir, "app")
+		if m.Binary != "" {
+			d.Binary = filepath.Join(a.dir, m.Binary)
+		}
+	} else {
+		d.App = filepath.Join(a.dir, m.AppImageFilename)
+	}
+	if st, err := os.Stat(d.App); err != nil {
+		d.Missing = true
+	} else if !st.IsDir() {
+		d.Size = st.Size()
+	}
+	for _, b := range m.Bins {
+		d.Launchers = append(d.Launchers, filepath.Join(binDir(), b))
+	}
+	if len(m.Bins) == 0 {
+		d.Launchers = append(d.Launchers, filepath.Join(binDir(), m.ID))
+		d.MenuEntry = filepath.Join(applicationsDir(), m.ID+".desktop")
+		if e := parseDesktop(d.MenuEntry); e != nil {
+			d.MimeTypes = strings.TrimSuffix(e.get("Desktop Entry", "MimeType", ""), ";")
+			d.Comment = e.get("Desktop Entry", "Comment", "")
+		}
+	}
+	for _, rel := range m.Icons {
+		d.Icons = append(d.Icons, filepath.Join(iconsDir(), rel))
+	}
+	if m.SourcePath != "" && fileExists(m.SourcePath) {
+		d.SourceFile = m.SourcePath
+	}
+	return d
+}
+
 func printInstalledInfo(a installedApp) {
+	d := detailsOf(a)
 	m := a.meta
 	info("%s (%s)", m.Name, m.ID)
 	if m.Version != "" {
@@ -3574,23 +3626,22 @@ func printInstalledInfo(a installedApp) {
 	switch {
 	case len(m.Bins) > 0:
 		info("  format     : CLI/SDK (%s archive)", m.Format)
-		info("  app files  : %s", filepath.Join(a.dir, "app"))
+		info("  app files  : %s", d.App)
 		info("  terminal   : %s", strings.Join(m.Bins, ", "))
 	case m.Format == "tar" || m.Format == "zip":
 		info("  format     : %s bundle", m.Format)
-		info("  app files  : %s", filepath.Join(a.dir, "app"))
-		info("  binary     : %s", filepath.Join(a.dir, m.Binary))
+		info("  app files  : %s", d.App)
+		info("  binary     : %s", d.Binary)
 	default:
-		target := filepath.Join(a.dir, m.AppImageFilename)
-		if st, err := os.Stat(target); err == nil {
-			info("  appimage   : %s (%s)", target, humanSize(st.Size()))
+		if d.Missing {
+			info("  appimage   : %s (MISSING)", d.App)
 		} else {
-			info("  appimage   : %s (MISSING)", target)
+			info("  appimage   : %s (%s)", d.App, humanSize(d.Size))
 		}
 	}
 	if len(m.Bins) == 0 {
-		info("  menu entry : %s", filepath.Join(applicationsDir(), m.ID+".desktop"))
-		info("  launcher   : %s", filepath.Join(binDir(), m.ID))
+		info("  menu entry : %s", d.MenuEntry)
+		info("  launcher   : %s", d.Launchers[0])
 	}
 	if m.SourceURL != "" {
 		info("  source url : %s", m.SourceURL)
@@ -3598,8 +3649,8 @@ func printInstalledInfo(a installedApp) {
 	if m.Catalog != "" {
 		info("  catalog    : %s (%s)", m.Catalog, m.CatalogID)
 	}
-	if m.SourcePath != "" && fileExists(m.SourcePath) {
-		info("  source file: %s", m.SourcePath)
+	if d.SourceFile != "" {
+		info("  source file: %s", d.SourceFile)
 	}
 	if len(m.SHA256) >= 16 {
 		info("  sha256     : %s…", m.SHA256[:16])
@@ -3621,13 +3672,11 @@ func printInstalledInfo(a installedApp) {
 	if len(m.Icons) > 0 {
 		info("  icons      : %d sizes in %s", len(m.Icons), iconsDir())
 	}
-	if d := parseDesktop(filepath.Join(applicationsDir(), m.ID+".desktop")); d != nil {
-		if mt := d.get("Desktop Entry", "MimeType", ""); mt != "" {
-			info("  mime types : %s", strings.TrimSuffix(mt, ";"))
-		}
-		if c := d.get("Desktop Entry", "Comment", ""); c != "" {
-			info("  comment    : %s", c)
-		}
+	if d.MimeTypes != "" {
+		info("  mime types : %s", d.MimeTypes)
+	}
+	if d.Comment != "" {
+		info("  comment    : %s", d.Comment)
 	}
 }
 
