@@ -1,0 +1,147 @@
+package main
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"os/exec"
+	"regexp"
+	"strings"
+	"testing"
+
+	tea "github.com/charmbracelet/bubbletea"
+)
+
+// --- web GUI ---
+
+func guiGet(path string, cookie *http.Cookie) *http.Response {
+	r := httptest.NewRequest("GET", "http://127.0.0.1:9999"+path, nil)
+	if cookie != nil {
+		r.AddCookie(cookie)
+	}
+	w := httptest.NewRecorder()
+	guiHandler("secret").ServeHTTP(w, r)
+	return w.Result()
+}
+
+func TestGUICookieOutlivesTheBrowserSession(t *testing.T) {
+	for name, res := range map[string]*http.Response{
+		"token link":       guiGet("/?token=secret", nil),
+		"returning cookie": guiGet("/", &http.Cookie{Name: guiCookie, Value: "secret"}),
+	} {
+		c := res.Cookies()
+		if len(c) != 1 || c[0].MaxAge < 30*24*3600 || !c[0].HttpOnly {
+			t.Errorf("%s: cookies = %v, want one persistent HttpOnly cookie", name, c)
+		}
+	}
+}
+
+func TestGUICookieRequiresAuth(t *testing.T) {
+	for _, path := range []string{"/", "/?token=wrong"} {
+		if c := guiGet(path, nil).Cookies(); len(c) != 0 {
+			t.Errorf("%s handed out cookies: %v", path, c)
+		}
+	}
+}
+
+func TestGUIShellIsRevalidated(t *testing.T) {
+	for _, path := range []string{"/", "/sw.js"} {
+		if cc := guiGet(path, nil).Header.Get("Cache-Control"); cc != "no-cache" {
+			t.Errorf("%s Cache-Control = %q, want no-cache", path, cc)
+		}
+	}
+}
+
+// HTML-escaping does not protect a JS string inside an inline handler: the
+// browser decodes &#39; before the script runs.
+func TestGUINeverInterpolatesIntoInlineHandlers(t *testing.T) {
+	if m := regexp.MustCompile(`\son\w+="[^"]*\$\{[^"]*"`).FindAllString(webIndex, -1); len(m) > 0 {
+		t.Errorf("data interpolated into inline JS:\n%s", strings.Join(m, "\n"))
+	}
+}
+
+// The service worker must prefer the live server (new UI after an upgrade,
+// token links reaching the server) and only use its cache when offline.
+func TestServiceWorkerIsNetworkFirst(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("node not available")
+	}
+	script := `
+const h = {}, stored = [];
+const cached = { from: 'cache' };
+globalThis.self = { addEventListener: (n, f) => h[n] = f, location: { origin: 'http://x' } };
+globalThis.caches = { match: async () => cached, open: async () => ({ put: async (k) => { stored.push(String(k.url || k)); } }) };
+const visit = async () => {
+  let p;
+  h.fetch({ request: { url: 'http://x/?token=s', method: 'GET' }, respondWith: (r) => p = r, waitUntil() {} });
+  return (await p).from;
+};
+` + webSW + `
+(async () => {
+  globalThis.fetch = async () => ({ ok: true, from: 'network', clone() { return this; } });
+  const online = await visit();
+  globalThis.fetch = async () => { throw new Error('offline'); };
+  const offline = await visit();
+  await new Promise(r => setTimeout(r, 10));
+  console.log(online, offline, stored.some(u => u.includes('token')) ? 'token-stored' : 'token-clean');
+})();`
+	out, err := exec.Command(node, "-e", script).CombinedOutput()
+	if got := strings.TrimSpace(string(out)); err != nil || got != "network cache token-clean" {
+		t.Errorf("got %q (%v), want \"network cache token-clean\"", got, err)
+	}
+}
+
+// --- TUI ---
+
+func press(m tuiModel, keys ...string) tuiModel {
+	for _, k := range keys {
+		msg := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(k)}
+		if k == "esc" {
+			msg = tea.KeyMsg{Type: tea.KeyEsc}
+		}
+		next, _ := m.Update(msg)
+		m = next.(tuiModel)
+	}
+	return m
+}
+
+func catalogDetail() *tuiDetail {
+	d := &tuiDetail{Name: "dup", Catalog: "am", InstallURL: "https://x.test/dup.AppImage"}
+	d.Release = &catalogRelease{Version: "v1", Assets: []catalogAsset{
+		{Name: "helper.AppImage", URL: "https://x.test/helper.AppImage"},
+		{Name: "dup.AppImage", URL: "https://x.test/dup.AppImage"},
+	}}
+	return d
+}
+
+func TestTUIInstallConfirmsTheRealSourceAndHub(t *testing.T) {
+	m := press(tuiModel{mode: "detail", backTo: "search", detail: catalogDetail()}, "i")
+	if m.confirm.source != "https://x.test/dup.AppImage" {
+		t.Errorf("confirm shows %q, not the asset that gets installed", m.confirm.source)
+	}
+	if m.confirm.target != "am:dup" {
+		t.Errorf("installs %q, want am:dup", m.confirm.target)
+	}
+}
+
+func TestTUIEscLeavesDetailAfterCancelledConfirm(t *testing.T) {
+	m := press(tuiModel{mode: "detail", backTo: "search", detail: catalogDetail()}, "i", "n", "esc")
+	if m.mode != "search" {
+		t.Errorf("stuck in mode %q, want search", m.mode)
+	}
+}
+
+func TestTUISearchHitKeepsItsHub(t *testing.T) {
+	if got := (tuiHit{Name: "dup", Catalog: "am"}).ref(); got != "am:dup" {
+		t.Errorf("ref = %q, want am:dup", got)
+	}
+}
+
+func TestTUIUpdateAllReportsFailures(t *testing.T) {
+	next, _ := tuiModel{mode: "busy"}.Update(tuiDoneMsg{label: "Update ALL", raw: []byte(
+		`[{"id":"a","status":"updated"},{"id":"b","name":"B","status":"error","error":"rate limit"}]`)})
+	m := next.(tuiModel)
+	if !m.statusErr || !strings.Contains(m.status, "B: rate limit") {
+		t.Errorf("status = %q (error %v), want B's failure shown", m.status, m.statusErr)
+	}
+}

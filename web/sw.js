@@ -1,5 +1,7 @@
-// Brunton PWA service worker: cache the app shell, never cache the API.
-const CACHE = 'brunton-shell-v1';
+// Brunton PWA service worker: network first, so upgrades and token links always
+// reach the server; the cached shell is only an offline fallback. The API is
+// never cached.
+const CACHE = 'brunton-shell-v2';
 const SHELL = ['/', '/manifest.json', '/icon-192.png', '/icon-512.png'];
 
 self.addEventListener('install', (e) => {
@@ -20,15 +22,13 @@ self.addEventListener('fetch', (e) => {
   if (url.pathname.startsWith('/api/')) return; // always live data
   if (e.request.method !== 'GET') return;
   e.respondWith(
-    caches.match(e.request, { ignoreSearch: true }).then((hit) => {
-      if (hit) return hit;
-      return fetch(e.request).then((resp) => {
-        if (resp.ok) {
-          const copy = resp.clone();
-          caches.open(CACHE).then((c) => c.put(e.request, copy));
-        }
-        return resp;
-      }).catch(() => caches.match('/'));
-    })
+    fetch(e.request).then((resp) => {
+      if (resp.ok) {
+        const copy = resp.clone();
+        // keyed by path: never store a ?token= URL
+        e.waitUntil(caches.open(CACHE).then((c) => c.put(url.pathname, copy)));
+      }
+      return resp;
+    }).catch(() => caches.match(url.pathname).then((hit) => hit || caches.match('/')))
   );
 });

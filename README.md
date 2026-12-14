@@ -96,6 +96,7 @@ Requires Go 1.24.2+ (build-time only):
 
 ```bash
 make            # or: CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o brunton .
+make test       # go vet + unit tests
 make install    # symlink into ~/.local/bin
 ```
 
@@ -294,7 +295,8 @@ Antigravity-family URLs are re-resolved from the official download page,
 GitHub release URLs from the latest release, catalog installs re-resolve
 their entry, and generic electron-updater feeds are checked for a
 `latest-linux.yml` manifest — then falls back to re-fetching the recorded
-URL. Newer content upgrades in place; identical content is a no-op.
+URL. If a check fails (e.g. GitHub's rate limit), Brunton says so instead of
+reporting the app as current. Newer content upgrades in place; identical content is a no-op.
 
 ### 3. Re-install a newer local file (universal fallback)
 

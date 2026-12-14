@@ -43,22 +43,23 @@ type tuiHit struct {
 	Description string `json:"description"`
 }
 
+// ref is the name to pass back to the CLI for this entry.
+func (h tuiHit) ref() string { return h.Catalog + ":" + h.Name }
+
 type tuiDetail struct {
-	Installed    bool    `json:"installed"`
-	App          *tuiApp `json:"app"`
-	Name         string  `json:"name"`
-	Catalog      string  `json:"catalog"`
-	Description  string  `json:"description"`
-	Author       string  `json:"author"`
-	License      string  `json:"license"`
-	CLI          bool    `json:"cli"`
-	GitHub       string  `json:"github"`
-	DownloadPage string  `json:"downloadPage"`
-	Release      *struct {
-		Version string         `json:"version"`
-		Assets  []catalogAsset `json:"assets"`
-	} `json:"release"`
-	ResolveError string `json:"resolveError"`
+	Installed    bool            `json:"installed"`
+	App          *tuiApp         `json:"app"`
+	Name         string          `json:"name"`
+	Catalog      string          `json:"catalog"`
+	Description  string          `json:"description"`
+	Author       string          `json:"author"`
+	License      string          `json:"license"`
+	CLI          bool            `json:"cli"`
+	GitHub       string          `json:"github"`
+	DownloadPage string          `json:"downloadPage"`
+	InstallURL   string          `json:"installUrl"`
+	Release      *catalogRelease `json:"release"`
+	ResolveError string          `json:"resolveError"`
 }
 
 // runBruntonJSON invokes this same executable with --json.
@@ -167,22 +168,23 @@ type tuiConfirm struct {
 }
 
 type tuiModel struct {
-	mode      string // installed | search | detail | confirm | busy
-	apps      []tuiApp
-	hits      []tuiHit
-	cursor    int
-	hitCursor int
-	input     textinput.Model
-	spin      spinner.Model
-	detail    *tuiDetail
-	backTo    string
-	confirm   tuiConfirm
-	busyLabel string
-	status    string
-	statusErr bool
-	width     int
-	height    int
-	seq       int
+	mode        string // installed | search | detail | confirm | busy
+	apps        []tuiApp
+	hits        []tuiHit
+	cursor      int
+	hitCursor   int
+	input       textinput.Model
+	spin        spinner.Model
+	detail      *tuiDetail
+	backTo      string // where esc leaves detail to
+	confirm     tuiConfirm
+	confirmFrom string // where cancelling confirm returns to
+	busyLabel   string
+	status      string
+	statusErr   bool
+	width       int
+	height      int
+	seq         int
 }
 
 var (
@@ -267,6 +269,30 @@ func (m tuiModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				summary = msg.label + ": removed"
 			}
 		}
+		// update --all: one result per app, failures included
+		var batch []struct{ ID, Name, Status, Error string }
+		if json.Unmarshal(msg.raw, &batch) == nil {
+			counts := map[string]int{}
+			var order, failures []string
+			for _, b := range batch {
+				if counts[b.Status]++; counts[b.Status] == 1 {
+					order = append(order, b.Status)
+				}
+				if b.Error != "" {
+					failures = append(failures, b.Name+": "+b.Error)
+				}
+			}
+			if len(failures) > 0 {
+				return m.setStatus(strings.Join(failures, " · "), true), tuiLoadApps
+			}
+			var parts []string
+			for _, s := range order {
+				parts = append(parts, fmt.Sprintf("%d %s", counts[s], s))
+			}
+			if len(parts) > 0 {
+				summary = msg.label + ": " + strings.Join(parts, " · ")
+			}
+		}
 		return m.setStatus(summary, false), tuiLoadApps
 
 	case spinner.TickMsg:
@@ -307,7 +333,7 @@ func (m tuiModel) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			}
 			return m, tuiRunAction(c.label, args...)
 		default:
-			m.mode = m.backTo
+			m.mode = m.confirmFrom
 			return m.setStatus("Cancelled.", false), nil
 		}
 	}
@@ -338,18 +364,18 @@ func (m tuiModel) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			if len(m.apps) > 0 {
 				a := m.apps[m.cursor]
 				m.confirm = tuiConfirm{kind: "update", target: a.ID, label: "Update " + a.Name}
-				m.backTo = "installed"
+				m.confirmFrom = "installed"
 				m.mode = "confirm"
 			}
 		case "U":
 			m.confirm = tuiConfirm{kind: "update-all", label: "Update ALL installed apps"}
-			m.backTo = "installed"
+			m.confirmFrom = "installed"
 			m.mode = "confirm"
 		case "x", "delete":
 			if len(m.apps) > 0 {
 				a := m.apps[m.cursor]
 				m.confirm = tuiConfirm{kind: "rm", target: a.ID, label: "Uninstall " + a.Name}
-				m.backTo = "installed"
+				m.confirmFrom = "installed"
 				m.mode = "confirm"
 			}
 		}
@@ -364,7 +390,7 @@ func (m tuiModel) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		case "enter":
 			if len(m.hits) > 0 {
 				m.backTo = "search"
-				return m, tuiLoadDetail(m.hits[m.hitCursor].Name)
+				return m, tuiLoadDetail(m.hits[m.hitCursor].ref())
 			}
 			return m, nil
 		case "up":
@@ -398,22 +424,22 @@ func (m tuiModel) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		case "i":
 			if d != nil && !d.Installed && d.Release != nil && len(d.Release.Assets) > 0 {
 				m.confirm = tuiConfirm{
-					kind: "add", target: d.Name, label: "Install " + d.Name,
-					source: d.Release.Assets[0].URL,
+					kind: "add", target: tuiHit{Name: d.Name, Catalog: d.Catalog}.ref(),
+					label: "Install " + d.Name, source: d.InstallURL,
 				}
-				m.backTo = "detail"
+				m.confirmFrom = "detail"
 				m.mode = "confirm"
 			}
 		case "u":
 			if d != nil && d.Installed && d.App != nil {
 				m.confirm = tuiConfirm{kind: "update", target: d.App.ID, label: "Update " + d.Name}
-				m.backTo = "detail"
+				m.confirmFrom = "detail"
 				m.mode = "confirm"
 			}
 		case "x":
 			if d != nil && d.Installed && d.App != nil {
 				m.confirm = tuiConfirm{kind: "rm", target: d.App.ID, label: "Uninstall " + d.Name}
-				m.backTo = "detail"
+				m.confirmFrom = "detail"
 				m.mode = "confirm"
 			}
 		}

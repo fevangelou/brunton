@@ -172,14 +172,14 @@ async function loadInstalled() {
     const apps = await api('/api/ls');
     const rows = $('installed-rows');
     rows.innerHTML = apps.map(a => `
-      <tr class="clickable" onclick="openInfo('${esc(a.id)}')">
+      <tr class="clickable" data-act="info" data-id="${esc(a.id)}">
         <td><b>${esc(a.name)}</b><br><span class="desc">${esc(a.id)}</span></td>
         <td>${esc(a.version || '?')}</td>
         <td>${updateTag(a.update?.method || 'manual')}</td>
         <td><span class="tag cat">${esc(a.catalog || (a.source_url ? 'url' : 'local'))}</span></td>
-        <td onclick="event.stopPropagation()">
-          <button class="btn" onclick="confirmUpdate('${esc(a.id)}','${esc(a.name)}')">Update</button>
-          <button class="btn danger" onclick="confirmRemove('${esc(a.id)}','${esc(a.name)}')">Remove</button>
+        <td data-act="">
+          <button class="btn" data-act="update" data-id="${esc(a.id)}" data-name="${esc(a.name)}">Update</button>
+          <button class="btn danger" data-act="remove" data-id="${esc(a.id)}" data-name="${esc(a.name)}">Remove</button>
         </td>
       </tr>`).join('');
     $('installed-empty').style.display = apps.length ? 'none' : '';
@@ -199,16 +199,30 @@ async function doSearch() {
     $('search-empty').style.display = hits.length ? 'none' : '';
     $('search-empty').textContent = hits.length ? '' : 'No matches.';
     $('search-rows').innerHTML = hits.slice(0, 60).map(h => `
-      <tr class="clickable" onclick="openInfo('${esc(h.name)}')">
+      <tr class="clickable" data-act="info" data-id="${esc(h.catalog + ':' + h.name)}">
         <td><b>${esc(h.name)}</b></td>
         <td><span class="tag cat">${esc(h.catalog)}</span></td>
         <td class="desc">${esc(h.description)}</td>
-        <td onclick="event.stopPropagation()">
-          <button class="btn primary" onclick="openInfo('${esc(h.name)}')">Details</button>
+        <td data-act="">
+          <button class="btn primary" data-act="info" data-id="${esc(h.catalog + ':' + h.name)}">Details</button>
         </td>
       </tr>`).join('');
   } catch (e) { toast(e.message, 'err'); }
 }
+
+// Catalog and app names are untrusted: pass them through data-* attributes,
+// never inside an inline handler (HTML escaping does not protect JS strings).
+// "id" is an installed id or a hub-qualified catalog name ("am:foo").
+const actions = {
+  info: d => openInfo(d.id),
+  update: d => confirmUpdate(d.id, d.name),
+  remove: d => confirmRemove(d.id, d.name),
+  install: d => confirmInstall(d.id),
+};
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]'); // innermost wins; "" = inert
+  if (el && el.dataset.act) actions[el.dataset.act](el.dataset);
+});
 
 async function openInfo(name) {
   try {
@@ -242,9 +256,9 @@ async function openInfo(name) {
       <div class="actions">
         <button class="btn" onclick="closeModal()">Close</button>
         ${d.installed ? `
-          <button class="btn" onclick="confirmUpdate('${esc(d.app.id)}','${esc(d.name)}')">Update</button>
-          <button class="btn danger" onclick="confirmRemove('${esc(d.app.id)}','${esc(d.name)}')">Remove</button>` : ''}
-        ${installable ? `<button class="btn primary" onclick="confirmInstall('${esc(d.name)}')">Install…</button>` : ''}
+          <button class="btn" data-act="update" data-id="${esc(d.app.id)}" data-name="${esc(d.name)}">Update</button>
+          <button class="btn danger" data-act="remove" data-id="${esc(d.app.id)}" data-name="${esc(d.name)}">Remove</button>` : ''}
+        ${installable ? `<button class="btn primary" data-act="install" data-id="${esc(d.catalog + ':' + d.name)}">Install…</button>` : ''}
       </div>`;
     $('modal-bg').style.display = 'flex';
   } catch (e) { toast(e.message, 'err'); }
@@ -262,17 +276,17 @@ function confirmBox(title, bodyHtml, okLabel, onOk) {
   $('modal-bg').style.display = 'flex';
 }
 
-async function confirmInstall(name) {
+async function confirmInstall(ref) {
   try {
-    const d = await api('/api/info?app=' + encodeURIComponent(name));
-    const src = d.release?.assets?.[0]?.url || '';
+    const d = await api('/api/info?app=' + encodeURIComponent(ref));
+    const name = d.name, src = d.installUrl || '';
     confirmBox('Install ' + esc(name),
       `<p>Download and install from:</p><div class="src">${esc(src)}</div>
        ${d.catalog === 'am' ? '<p style="color:var(--yellow)">AM community build — may be unofficial.</p>' : ''}`,
       'Install', async () => {
         closeModal(); busy('Installing ' + name + '…', true);
         try {
-          const r = await post('/api/add', { target: name });
+          const r = await post('/api/add', { target: ref });
           toast(`${name}: ${r.action}`, 'ok');
         } catch (e) { toast(e.message, 'err'); }
         busy('', false); loadInstalled();
@@ -300,7 +314,9 @@ function confirmUpdateAll() {
         const r = await post('/api/update', { all: true });
         const counts = {};
         r.forEach(x => counts[x.status] = (counts[x.status] || 0) + 1);
-        toast(Object.entries(counts).map(([k, v]) => `${v} ${k}`).join(' · '), 'ok');
+        const failed = r.filter(x => x.error).map(x => `${x.name}: ${x.error}`);
+        toast([Object.entries(counts).map(([k, v]) => `${v} ${k}`).join(' · '), ...failed].join(' — '),
+              failed.length ? 'err' : 'ok');
       } catch (e) { toast(e.message, 'err'); }
       busy('', false); loadInstalled();
     });

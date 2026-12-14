@@ -155,15 +155,8 @@ func guiArgs(r *http.Request) ([]string, bool) {
 	return nil, false
 }
 
-func cmdGUI(port int, noOpen bool) {
-	token := guiToken()
-	addr := fmt.Sprintf("127.0.0.1:%d", port)
-	ln, err := net.Listen("tcp", addr)
-	if err != nil {
-		die("cannot bind %s (in use?): %v — choose another port with --port N (0 = random)", addr, err)
-	}
-	url := fmt.Sprintf("http://%s/?token=%s", ln.Addr().String(), token)
-
+// guiHandler builds the GUI server: app shell, PWA assets and JSON API.
+func guiHandler(token string) http.Handler {
 	authed := func(r *http.Request) bool {
 		if r.URL.Query().Get("token") == token || r.Header.Get("X-Token") == token {
 			return true
@@ -178,13 +171,16 @@ func cmdGUI(port int, noOpen bool) {
 			http.NotFound(w, r)
 			return
 		}
-		if r.URL.Query().Get("token") == token {
+		// Persistent and renewed on every visit, so an installed PWA stays
+		// signed in across browser restarts (browsers cap this at ~400 days).
+		if authed(r) {
 			http.SetCookie(w, &http.Cookie{
 				Name: guiCookie, Value: token, Path: "/",
-				HttpOnly: true, SameSite: http.SameSiteStrictMode,
+				MaxAge: 365 * 24 * 3600, HttpOnly: true, SameSite: http.SameSiteStrictMode,
 			})
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-cache")
 		fmt.Fprint(w, webIndex)
 	})
 	mux.HandleFunc("/manifest.json", func(w http.ResponseWriter, r *http.Request) {
@@ -193,6 +189,7 @@ func cmdGUI(port int, noOpen bool) {
 	})
 	mux.HandleFunc("/sw.js", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/javascript")
+		w.Header().Set("Cache-Control", "no-cache")
 		w.Header().Set("Service-Worker-Allowed", "/")
 		fmt.Fprint(w, webSW)
 	})
@@ -253,6 +250,18 @@ func cmdGUI(port int, noOpen bool) {
 		}
 		w.Write(data)
 	})
+	return mux
+}
+
+func cmdGUI(port int, noOpen bool) {
+	token := guiToken()
+	handler := guiHandler(token)
+	addr := fmt.Sprintf("127.0.0.1:%d", port)
+	ln, err := net.Listen("tcp", addr)
+	if err != nil {
+		die("cannot bind %s (in use?): %v — choose another port with --port N (0 = random)", addr, err)
+	}
+	url := fmt.Sprintf("http://%s/?token=%s", ln.Addr().String(), token)
 
 	info("Brunton GUI: %s", url)
 	info("Bound to 127.0.0.1. Installable as a standalone app from Chrome/Edge/Brave.")
@@ -262,7 +271,7 @@ func cmdGUI(port int, noOpen bool) {
 			_ = exec.Command("xdg-open", url).Start()
 		}
 	}
-	srv := &http.Server{Handler: mux}
+	srv := &http.Server{Handler: handler}
 	if err := srv.Serve(ln); err != nil && err != http.ErrServerClosed {
 		die("GUI server failed: %v", err)
 	}

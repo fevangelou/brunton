@@ -1697,12 +1697,6 @@ func loadCatalogs(refresh bool) []catalogApp {
 	return append(apps, loadGoogleCatalog()...)
 }
 
-// findCatalogApp matches by exact name (case-insensitive);
-// preference: official > google > am.
-func findCatalogApp(apps []catalogApp, name string) (catalogApp, bool) {
-	return findCatalogAppIn(apps, name, "")
-}
-
 func isValidHub(h string) bool {
 	return h == "official" || h == "google" || h == "am"
 }
@@ -1720,6 +1714,8 @@ func splitHubName(name string) (hub, base string, ok bool) {
 	return "", name, true
 }
 
+// findCatalogAppIn matches by exact name (case-insensitive), within hub if one
+// is given; preference otherwise: official > google > am.
 func findCatalogAppIn(apps []catalogApp, name, hub string) (catalogApp, bool) {
 	rank := map[string]int{"official": 3, "google": 2, "am": 1}
 	best := -1
@@ -2104,6 +2100,77 @@ func cmdInstallCatalog(name string, force, yes bool, hub string) {
 // tar.gz bundled apps (Google-style: Antigravity, Android Studio, …)
 // ---------------------------------------------------------------------------
 
+// staysInside resolves the slash-separated rel against root the way the kernel
+// would, following symlinks already on disk, and reports whether it ever
+// leaves root. A lexical check is not enough: with x → ../../.. inside a/b/c,
+// "a/b/c/x/.." cleans to "a/b/c" but really is root's parent. Components that
+// do not exist yet are taken literally.
+func staysInside(root, rel string) bool {
+	if filepath.IsAbs(rel) {
+		return false
+	}
+	var cur []string
+	pending := strings.Split(rel, "/")
+	for hops := 0; len(pending) > 0; {
+		c := pending[0]
+		pending = pending[1:]
+		switch c {
+		case "", ".":
+			continue
+		case "..":
+			if len(cur) == 0 {
+				return false
+			}
+			cur = cur[:len(cur)-1]
+			continue
+		}
+		p := filepath.Join(root, filepath.Join(cur...), c)
+		if st, err := os.Lstat(p); err == nil && st.Mode()&os.ModeSymlink != 0 {
+			link, err := os.Readlink(p)
+			if hops++; err != nil || filepath.IsAbs(link) || hops > 40 {
+				return false
+			}
+			pending = append(strings.Split(link, "/"), pending...)
+			continue
+		}
+		cur = append(cur, c)
+	}
+	return true
+}
+
+// extractDir creates directory name under root, unless it would land outside.
+func extractDir(root, name string) {
+	if filepath.IsLocal(name) && staysInside(root, name) {
+		_ = os.MkdirAll(filepath.Join(root, name), 0o755)
+	}
+}
+
+// extractTarget prepares the path for archive entry name: creates its parent
+// and clears any file or link already there (writing through an existing link
+// could land anywhere). ok is false for entries that would leave root.
+func extractTarget(root, name string) (target string, ok bool) {
+	name = filepath.Clean(name)
+	if name == "." || !filepath.IsLocal(name) || !staysInside(root, filepath.Dir(name)) {
+		return "", false
+	}
+	target = filepath.Join(root, name)
+	_ = os.MkdirAll(filepath.Dir(target), 0o755)
+	if st, err := os.Lstat(target); err == nil && !st.IsDir() {
+		_ = os.Remove(target)
+	}
+	return target, true
+}
+
+// extractSymlink creates a symlink entry if it resolves within root.
+func extractSymlink(root, name, link string) {
+	if filepath.IsAbs(link) || !staysInside(root, filepath.Dir(filepath.Clean(name))+"/"+link) {
+		return
+	}
+	if target, ok := extractTarget(root, name); ok {
+		_ = os.Symlink(link, target)
+	}
+}
+
 // extractTarGz safely extracts a .tar.gz: no absolute paths, no ".." escapes,
 // symlinks/hardlinks only within the extraction root, total size capped.
 func extractTarGz(path, workdir string) string {
@@ -2121,9 +2188,6 @@ func extractTarGz(path, workdir string) string {
 	if err := os.MkdirAll(root, 0o755); err != nil {
 		die("%v", err)
 	}
-	inside := func(p string) bool {
-		return p == root || strings.HasPrefix(p, root+string(os.PathSeparator))
-	}
 	var total int64
 	tr := tar.NewReader(gz)
 	for {
@@ -2134,23 +2198,18 @@ func extractTarGz(path, workdir string) string {
 		if err != nil {
 			die("corrupt tar archive: %v", err)
 		}
-		name := filepath.Clean(hdr.Name)
-		if filepath.IsAbs(name) || strings.HasPrefix(name, "..") {
-			continue
-		}
-		target := filepath.Join(root, name)
-		if !inside(target) {
-			continue
-		}
 		switch hdr.Typeflag {
 		case tar.TypeDir:
-			_ = os.MkdirAll(target, 0o755)
+			extractDir(root, hdr.Name)
 		case tar.TypeReg:
+			target, ok := extractTarget(root, hdr.Name)
+			if !ok {
+				continue
+			}
 			total += hdr.Size
 			if total > 8<<30 {
 				die("tar archive exceeds 8 GB extracted-size safety cap")
 			}
-			_ = os.MkdirAll(filepath.Dir(target), 0o755)
 			out, err := os.OpenFile(target, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, hdr.FileInfo().Mode().Perm())
 			if err != nil {
 				die("cannot extract %s: %v", hdr.Name, err)
@@ -2161,20 +2220,18 @@ func extractTarGz(path, workdir string) string {
 			}
 			out.Close()
 		case tar.TypeSymlink:
-			resolved := filepath.Clean(filepath.Join(filepath.Dir(target), hdr.Linkname))
-			if filepath.IsAbs(hdr.Linkname) || !inside(resolved) {
-				continue
-			}
-			_ = os.MkdirAll(filepath.Dir(target), 0o755)
-			_ = os.Symlink(hdr.Linkname, target)
+			extractSymlink(root, hdr.Name, hdr.Linkname)
 		case tar.TypeLink:
 			src := filepath.Join(root, filepath.Clean(hdr.Linkname))
-			if inside(src) && fileExists(src) {
-				_ = os.MkdirAll(filepath.Dir(target), 0o755)
+			if !filepath.IsLocal(hdr.Linkname) || !staysInside(root, hdr.Linkname) || !fileExists(src) {
+				continue
+			}
+			if target, ok := extractTarget(root, hdr.Name); ok {
 				_ = os.Link(src, target)
 			}
 		}
 	}
+	sanitizeTree(root)
 	return root
 }
 
@@ -2189,23 +2246,12 @@ func extractZip(path, workdir string) string {
 	if err := os.MkdirAll(root, 0o755); err != nil {
 		die("%v", err)
 	}
-	inside := func(p string) bool {
-		return p == root || strings.HasPrefix(p, root+string(os.PathSeparator))
-	}
 	var total int64
 	for _, zf := range zr.File {
-		name := filepath.Clean(zf.Name)
-		if filepath.IsAbs(name) || strings.HasPrefix(name, "..") {
-			continue
-		}
-		target := filepath.Join(root, name)
-		if !inside(target) {
-			continue
-		}
 		mode := zf.Mode()
 		switch {
 		case mode.IsDir():
-			_ = os.MkdirAll(target, 0o755)
+			extractDir(root, zf.Name)
 		case mode&os.ModeSymlink != 0:
 			rc, err := zf.Open()
 			if err != nil {
@@ -2213,19 +2259,16 @@ func extractZip(path, workdir string) string {
 			}
 			linkBytes, _ := io.ReadAll(io.LimitReader(rc, 4096))
 			rc.Close()
-			link := string(linkBytes)
-			resolved := filepath.Clean(filepath.Join(filepath.Dir(target), link))
-			if filepath.IsAbs(link) || !inside(resolved) {
+			extractSymlink(root, zf.Name, string(linkBytes))
+		default:
+			target, ok := extractTarget(root, zf.Name)
+			if !ok {
 				continue
 			}
-			_ = os.MkdirAll(filepath.Dir(target), 0o755)
-			_ = os.Symlink(link, target)
-		default:
 			total += int64(zf.UncompressedSize64)
 			if total > 8<<30 {
 				die("zip archive exceeds 8 GB extracted-size safety cap")
 			}
-			_ = os.MkdirAll(filepath.Dir(target), 0o755)
 			rc, err := zf.Open()
 			if err != nil {
 				die("cannot extract %s: %v", zf.Name, err)
@@ -2244,11 +2287,12 @@ func extractZip(path, workdir string) string {
 			rc.Close()
 		}
 	}
+	sanitizeTree(root)
 	return root
 }
 
-// sanitizeTree removes symlinks that escape the root (defense for archives
-// extracted by external tools).
+// sanitizeTree removes symlinks that escape the root: from external extraction
+// tools, or links that only became escaping through later archive entries.
 func sanitizeTree(root string) {
 	_ = filepath.WalkDir(root, func(p string, d os.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
@@ -2257,12 +2301,7 @@ func sanitizeTree(root string) {
 		if d.Type()&os.ModeSymlink == 0 {
 			return nil
 		}
-		link, err := os.Readlink(p)
-		if err != nil {
-			return nil
-		}
-		resolved := filepath.Clean(filepath.Join(filepath.Dir(p), link))
-		if filepath.IsAbs(link) || !strings.HasPrefix(resolved, root+string(os.PathSeparator)) {
+		if rel, err := filepath.Rel(root, p); err != nil || !staysInside(root, rel) {
 			_ = os.Remove(p)
 		}
 		return nil
@@ -3458,9 +3497,10 @@ func cmdInfo(name string, hub string) {
 	if hub == "" {
 		hub = prefixHub
 	}
-	if a := findInstalled(base); a != nil {
+	// an explicit hub asks about that hub: skip an install known to be from another
+	if a := findInstalled(base); a != nil && (hub == "" || a.meta.Catalog == "" || a.meta.Catalog == hub) {
 		if jsonMode {
-			jsonResult = map[string]any{"installed": true, "app": a.meta}
+			jsonResult = map[string]any{"installed": true, "name": a.meta.Name, "app": a.meta}
 		} else {
 			printInstalledInfo(*a)
 		}
@@ -3489,6 +3529,9 @@ func cmdInfo(name string, hub string) {
 		}
 		if rel != nil {
 			out["release"] = rel
+			if len(rel.Assets) > 0 {
+				out["installUrl"] = pickAsset(rel.Assets, a.Name).URL // what "add" will fetch
+			}
 		}
 		if err != nil {
 			out["resolveError"] = err.Error()
@@ -3599,7 +3642,7 @@ func cmdUninstall(name string) {
 	}
 }
 
-var githubAssetRe = regexp.MustCompile(`github\.com/([^/]+/[^/]+)/releases/download/[^/]+/`)
+var githubAssetRe = regexp.MustCompile(`github\.com/([^/]+/[^/]+)/releases/download/([^/]+)/`)
 
 func fetchURLBytes(url string) ([]byte, error) {
 	req, err := http.NewRequest(http.MethodGet, url, nil)
@@ -3651,13 +3694,13 @@ func parseUpdaterManifest(data []byte, feedBase string) string {
 // a download page (pattern from the user's antigravity-user-installer script).
 // Google Antigravity family: app on storage.googleapis.com/antigravity-public,
 // IDE on edgedl.me.gvt1.com — both listed at antigravity.google/download.
-func resolveVendorLatest(m *metadata) (string, string) {
+func resolveVendorLatest(m *metadata) (string, string, error) {
 	u := m.SourceURL
 	if !strings.Contains(strings.ToLower(u), "antigravity") || !strings.HasSuffix(strings.ToLower(u), ".tar.gz") {
-		return "", ""
+		return "", "", nil
 	}
 	if runtime.GOARCH != "amd64" && runtime.GOARCH != "arm64" {
-		return "", ""
+		return "", "", nil
 	}
 	base := filepath.Base(u)
 	if unesc, err := url.PathUnescape(base); err == nil {
@@ -3665,40 +3708,65 @@ func resolveVendorLatest(m *metadata) (string, string) {
 	}
 	resolved, err := antigravityURL(base)
 	if err != nil {
-		return "", ""
+		return "", "", err
 	}
-	return resolved, "antigravity.google download page"
+	return resolved, "antigravity.google download page", nil
 }
 
 // resolveLatestSource tries to discover a newer download source than the
-// recorded (possibly version-pinned) one. Returns "" when nothing better
-// is discoverable; the caller then re-fetches the recorded URL.
-func resolveLatestSource(m *metadata) (string, string) {
+// recorded (possibly version-pinned) one. It returns "" with no error when
+// nothing better can exist; the caller then re-fetches the recorded URL. When
+// a check that should have worked failed, it returns the error instead:
+// re-fetching a pinned URL would wrongly report "already current".
+func resolveLatestSource(m *metadata) (string, string, error) {
+	var failed error
+	fail := func(err error) {
+		if failed == nil {
+			failed = err
+		}
+	}
 	// 0. vendor download pages (Google Antigravity family)
-	if u, how := resolveVendorLatest(m); u != "" {
-		return u, how
+	if u, how, err := resolveVendorLatest(m); u != "" {
+		return u, how, nil
+	} else if err != nil {
+		fail(err)
 	}
 	// 1. GitHub release asset URL → newest release, same asset preferred
 	if mm := githubAssetRe.FindStringSubmatch(m.SourceURL); mm != nil {
-		if rel, err := resolveGitHubRelease(mm[1]); err == nil && len(rel.Assets) > 0 {
+		rel, err := resolveGitHubRelease(mm[1])
+		tag, _ := url.PathUnescape(mm[2])
+		switch {
+		case err != nil:
+			fail(err)
+		case len(rel.Assets) > 0:
 			want := filepath.Base(m.SourceURL)
 			for _, as := range rel.Assets {
 				if as.Name == want {
-					return as.URL, "GitHub latest release"
+					return as.URL, "GitHub latest release", nil
 				}
 			}
-			return pickAsset(rel.Assets, m.Name).URL, "GitHub latest release"
+			return pickAsset(rel.Assets, m.Name).URL, "GitHub latest release", nil
+		case rel.Version != tag:
+			fail(fmt.Errorf("the latest release of %s (%s) has no %s AppImage; check https://github.com/%s/releases and run: brunton add <url>",
+				mm[1], rel.Version, archSuffix(), mm[1]))
+		default:
+			return "", "", nil // pinned to the latest release already
 		}
 	}
-	// 2. catalog provenance → re-resolve the catalog entry
+	// 2. catalog provenance → re-resolve the entry on the same hub
 	if m.Catalog != "" && m.CatalogID != "" {
-		if a, ok := findCatalogApp(loadCatalogs(false), m.CatalogID); ok {
-			if rel, err := resolveCatalogApp(a); err == nil && len(rel.Assets) > 0 {
-				return pickAsset(rel.Assets, a.Name).URL, m.Catalog + " catalog"
-			}
+		if a, ok := findCatalogAppIn(loadCatalogs(false), m.CatalogID, m.Catalog); !ok {
+			fail(fmt.Errorf("no entry '%s' in the %s catalog", m.CatalogID, m.Catalog))
+		} else if rel, err := resolveCatalogApp(a); err != nil {
+			fail(err)
+		} else if len(rel.Assets) == 0 {
+			fail(fmt.Errorf("no %s AppImage in release %s", archSuffix(), rel.Version))
+		} else {
+			return pickAsset(rel.Assets, a.Name).URL, m.Catalog + " catalog", nil
 		}
 	}
-	// 3. electron-updater generic feed → standard latest-linux.yml manifest
+	// 3. electron-updater generic feed → standard latest-linux.yml manifest.
+	// Many vendors use private protocols here, so a miss is not a failure.
 	if m.Update != nil && m.Update.Provider == "generic" && m.Update.FeedURL != "" {
 		feed := m.Update.FeedURL
 		if !strings.HasSuffix(feed, "/") {
@@ -3706,11 +3774,11 @@ func resolveLatestSource(m *metadata) (string, string) {
 		}
 		if data, err := fetchURLBytes(feed + "latest-linux.yml"); err == nil {
 			if u := parseUpdaterManifest(data, feed); u != "" {
-				return u, "updater manifest"
+				return u, "updater manifest", nil
 			}
 		}
 	}
-	return "", ""
+	return "", "", failed
 }
 
 func cmdUpdate(name string) {
@@ -3732,7 +3800,11 @@ func installStatus(appDir, oldSHA string) string {
 func updateOne(a installedApp) string {
 	m := a.meta
 	oldSHA := m.SHA256
-	if newURL, how := resolveLatestSource(m); newURL != "" {
+	newURL, how, err := resolveLatestSource(m)
+	if err != nil {
+		die("cannot check %s for updates: %v", m.Name, err)
+	}
+	if newURL != "" {
 		info("Updating %s via %s", m.Name, how)
 		cmdInstallTarget(newURL, false, true, m.Catalog, m.CatalogID, "")
 		return installStatus(a.dir, oldSHA)
@@ -3763,18 +3835,18 @@ func updateOne(a installedApp) string {
 }
 
 // updateOneSafe isolates per-app failures so a batch can continue.
-func updateOneSafe(a installedApp) (status string) {
+func updateOneSafe(a installedApp) (status, errMsg string) {
 	defer func() {
 		if r := recover(); r != nil {
 			if f, ok := r.(fatal); ok {
 				fmt.Fprintf(os.Stderr, "error: %s\n", f.msg)
-				status = "error"
+				status, errMsg = "error", f.msg
 				return
 			}
 			panic(r)
 		}
 	}()
-	return updateOne(a)
+	return updateOne(a), ""
 }
 
 func cmdUpdateAll() {
@@ -3787,9 +3859,13 @@ func cmdUpdateAll() {
 	results := []map[string]string{}
 	for _, a := range apps {
 		info("── %s (%s)", a.meta.Name, a.meta.ID)
-		status := updateOneSafe(a)
+		status, errMsg := updateOneSafe(a)
 		counts[status]++
-		results = append(results, map[string]string{"id": a.meta.ID, "name": a.meta.Name, "status": status})
+		r := map[string]string{"id": a.meta.ID, "name": a.meta.Name, "status": status}
+		if errMsg != "" {
+			r["error"] = errMsg
+		}
+		results = append(results, r)
 	}
 	if jsonMode {
 		jsonResult = results
