@@ -11,4 +11,5 @@ Initial public release of **Brunton**: install AppImages and portable app bundle
 - **Updates:** Detects how each app updates, finds new versions for apps installed from links or catalogs, and updates everything at once with `brunton update --all`.
 - **Three interfaces:** Command line (with `--json`), terminal UI (`brunton ui`) and web UI (`brunton gui`), which can be installed as a desktop app and started at login.
 - **Self-update:** `brunton self-update` verifies and installs new Brunton versions; both UIs show when one is available.
+- **Package repositories:** Signed `apt`, `rpm` and `pacman` repositories for the Debian, RHEL, Arch and openSUSE families.
 - **Static binaries** for `x86_64` and `arm64`, with no runtime dependencies.

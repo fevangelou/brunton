@@ -8,6 +8,7 @@ build:
 test:
 	go vet .
 	go test .
+	python3 tests/build-site.py --check
 
 install: build
 	mkdir -p $(HOME)/.local/bin

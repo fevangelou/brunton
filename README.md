@@ -21,6 +21,19 @@ brunton add obsidian                              # a name from the catalogs
 
 ---
 
+## Why Brunton?
+
+An AppImage is a great way to ship an app and an awkward way to own one. It sits in `~/Downloads` with no icon and no menu entry, `myapp://` links don't open it, and updating means hunting for the next file. Apps shipped as plain archives, like Android Studio, are worse: you unpack them, find the launcher and write the desktop entry yourself.
+
+**Brunton** solves this with:
+- **Real desktop integration:** menu entry, icons in every size the app ships, link and file type handlers, and a command in `~/.local/bin`.
+- **No root, ever:** everything lives in your home folder. No system files are touched, and removing an app leaves nothing behind except your own settings.
+- **More than AppImages:** `tar.gz`, `tar.xz` and `zip` bundles get the same treatment, even when they ship no icon or desktop entry of their own.
+- **Updates that make sense:** Brunton works out how each app updates (by itself, through Brunton, or by hand), and can update everything at once.
+- **Zero runtime dependencies:** a single static Go binary that runs on any Linux distribution.
+
+---
+
 ## Quick Install (Linux)
 
 Download the static binary for your computer into `~/.local/bin`. No `sudo` needed:
@@ -42,7 +55,16 @@ brunton ui        # terminal UI
 brunton gui       # web UI, opens in your browser
 ```
 
-If your shell says `brunton: command not found`, log out and back in. Many distributions add `~/.local/bin` to your `PATH` at login, once the folder exists. If yours does not, add `export PATH="$HOME/.local/bin:$PATH"` to your shell's startup file.
+#### `brunton: command not found`?
+Your shell doesn't look in `~/.local/bin` yet. Many distributions add it at login once the folder exists, so log out and back in first. If that doesn't help, add it yourself, then open a new terminal:
+
+| Shell | Run this once | Typical on |
+| :--- | :--- | :--- |
+| **bash** | `echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc` | Most distributions, including Ubuntu, Fedora and openSUSE |
+| **zsh** | `echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc` | Some Manjaro editions |
+| **fish** | `fish_add_path ~/.local/bin` | CachyOS, unless you chose another |
+
+Not sure which one you have? Run `echo $SHELL`. The same folder holds the commands of the apps you install, so this is worth doing even if you install Brunton from a package.
 
 ### Keeping Brunton up to date
 ```bash
@@ -51,6 +73,37 @@ brunton self-update
 This downloads the latest release, verifies its SHA-256 checksum, makes sure it runs, and only then replaces the old binary. The web UI and the terminal UI tell you when a new version is out and can update it for you.
 
 *(To build from source with Go 1.24.2+: `git clone https://github.com/fevangelou/brunton && cd brunton && make`.)*
+
+---
+
+## One App, Three Faces
+
+Use whichever suits the moment. They share the same engine, so an app you install in one shows up in the others.
+
+### Web UI (`brunton gui`)
+Paste a link, watch the bar, done. Install it as a desktop app from its footer, and it opens in its own window.
+
+![Installing an app from a link in Brunton's web UI](docs/images/screenshots/brunton-web.gif)
+
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshots/brunton-web-dark.png">
+    <img alt="Brunton's web UI listing six installed apps" src="docs/images/screenshots/brunton-web.png" width="49%">
+  </picture>
+  <img alt="Details of Android Studio in Brunton's web UI" src="docs/images/screenshots/brunton-web-details.png" width="49%">
+</p>
+
+### Terminal UI (`brunton ui`)
+Browse, search, install and update with the keyboard, also over SSH.
+
+![Browsing apps in Brunton's terminal UI](docs/images/screenshots/brunton-tui.gif)
+
+### Command line (`brunton`)
+Search, install and list, with `--json` for scripts.
+
+![Installing Obsidian by name from the command line](docs/images/screenshots/brunton-cli.gif)
+
+*Also available as MP4: [web UI](docs/images/screenshots/brunton-web.mp4), [terminal UI](docs/images/screenshots/brunton-tui.mp4), [command line](docs/images/screenshots/brunton-cli.mp4).*
 
 ---
 
@@ -208,19 +261,6 @@ If Brunton starts at login, run `brunton service install` again afterwards, so i
 
 ---
 
-## Why Brunton?
-
-An AppImage is a great way to ship an app and an awkward way to own one. It sits in `~/Downloads` with no icon and no menu entry, `myapp://` links don't open it, and updating means hunting for the next file. Apps shipped as plain archives, like Android Studio, are worse: you unpack them, find the launcher and write the desktop entry yourself.
-
-**Brunton** solves this with:
-- **Real desktop integration:** menu entry, icons in every size the app ships, link and file type handlers, and a command in `~/.local/bin`.
-- **No root, ever:** everything lives in your home folder. No system files are touched, and removing an app leaves nothing behind except your own settings.
-- **More than AppImages:** `tar.gz`, `tar.xz` and `zip` bundles get the same treatment, even when they ship no icon or desktop entry of their own.
-- **Updates that make sense:** Brunton works out how each app updates (by itself, through Brunton, or by hand), and can update everything at once.
-- **Zero runtime dependencies:** a single static Go binary that runs on any Linux distribution.
-
----
-
 ## Features
 
 ### What it installs
@@ -240,11 +280,6 @@ An AppImage is a great way to ship an app and an awkward way to own one. It sits
 The `google` catalog has Antigravity, Antigravity IDE, Android Studio, Chrome for Testing, Chromium, Flutter, the Dart SDK, Android platform tools (`adb`, `fastboot`), Android command-line tools and the Google Cloud SDK.
 
 When the same name is in several catalogs, choose one with `am:android-studio` or `--source=google`. Before installing by name, Brunton shows the app's details and the exact download link, and asks first.
-
-### Three ways to use it
-- **Command line:** every feature, with `--json` output for scripts.
-- **Terminal UI** (`brunton ui`): browse, search, install, update and remove with the keyboard, also over SSH.
-- **Web UI** (`brunton gui`): the same in your browser, following your light or dark theme. Install it as a desktop app from its footer, and let Brunton start at login so it is always ready.
 
 ### Safe by design
 - Downloads are fingerprinted with SHA-256, so identical files are never reinstalled by accident.
