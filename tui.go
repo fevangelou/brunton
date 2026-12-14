@@ -189,19 +189,25 @@ type tuiModel struct {
 	update      updateState // a newer Brunton, if any
 }
 
+// Same identity as the logo and the web UI: a heavy word on a red bar, and
+// otherwise only the terminal's own foreground and background.
 var (
-	tuiTitle  = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("36"))
-	tuiDim    = lipgloss.NewStyle().Foreground(lipgloss.Color("240"))
-	tuiSel    = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("36"))
-	tuiErr    = lipgloss.NewStyle().Foreground(lipgloss.Color("196"))
-	tuiOK     = lipgloss.NewStyle().Foreground(lipgloss.Color("42"))
-	tuiBorder = lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).Padding(0, 1)
+	tuiTitle  = lipgloss.NewStyle().Bold(true)
+	tuiDim    = lipgloss.NewStyle().Foreground(lipgloss.Color("245"))
+	tuiSel    = lipgloss.NewStyle().Bold(true).Reverse(true)
+	tuiBar    = lipgloss.NewStyle().Foreground(lipgloss.Color("#E4251B"))
+	tuiBorder = lipgloss.NewStyle().Border(lipgloss.ThickBorder()).Padding(1, 3)
 )
+
+const tuiWordmark = `█▀▄ █▀▄ █ █ █▄ █ ▀█▀ █▀█ █▄ █
+█▀▄ █▀▄ █ █ █ ▀█  █  █ █ █ ▀█
+▀▀  ▀ ▀ ▀▀▀ ▀  ▀  ▀  ▀▀▀ ▀  ▀`
 
 func cmdTUI() {
 	ti := textinput.New()
 	ti.Placeholder = "search catalogs…"
-	ti.Prompt = "/ "
+	ti.Prompt = "Search  "
+	ti.PromptStyle = tuiDim
 	sp := spinner.New()
 	sp.Spinner = spinner.Dot
 	m := tuiModel{mode: "installed", input: ti, spin: sp}
@@ -472,142 +478,219 @@ func (m tuiModel) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 // --- views ---
 
 func tuiTrunc(s string, n int) string {
-	if n > 0 && len(s) > n {
-		return s[:n-1] + "…"
+	if r := []rune(s); n > 0 && len(r) > n {
+		return string(r[:n-1]) + "…"
 	}
 	return s
 }
 
-func (m tuiModel) View() string {
+// tuiCell fits s into a column of n cells.
+func tuiCell(s string, n int) string {
+	s = tuiTrunc(s, n)
+	return s + strings.Repeat(" ", max(0, n-lipgloss.Width(s)))
+}
+
+// tuiWindow returns the part of an n-line list to show in size lines so that
+// the cursor stays visible.
+func tuiWindow(cursor, n, size int) (from, to int) {
+	size = max(1, size)
+	if cursor >= size {
+		from = cursor - size + 1
+	}
+	return from, min(n, from+size)
+}
+
+func (a tuiApp) updates() string {
+	bundle := a.Format == "tar" || a.Format == "zip"
+	switch {
+	case a.updateMethod() == "self" && !bundle:
+		return "Updates itself"
+	case a.SourceURL != "":
+		return "Updates from here"
+	case a.updateMethod() == "zsync":
+		return "Updates with AppImageUpdate"
+	}
+	return "Needs a newer file to update"
+}
+
+func (a tuiApp) origin() string {
+	switch {
+	case a.Catalog != "":
+		return a.Catalog + " catalog"
+	case a.SourceURL != "":
+		return "from a link"
+	}
+	return "from a local file"
+}
+
+// page lays out a screen: logo and note on top, body, then status and keys on
+// the last lines.
+func (m tuiModel) page(note, body, keys string) string {
+	width, height := m.size()
 	var b strings.Builder
+	mark := strings.Split(tuiWordmark, "\n")
+	w := lipgloss.Width(mark[0])
+	if height >= 20 {
+		b.WriteString("\n")
+		for _, line := range mark {
+			b.WriteString("  " + tuiTitle.Render(line) + "\n")
+		}
+	} else {
+		b.WriteString("  " + tuiTitle.Render("BRUNTON") + "\n")
+	}
+	b.WriteString("  " + tuiBar.Render(strings.Repeat("▀", w)) + "\n")
+	b.WriteString("  " + note + "\n\n" + body)
+
+	foot := tuiDim.Render(tuiTrunc(keys, width-4))
+	if m.status != "" {
+		text := tuiTrunc(m.status, width-6)
+		if m.statusErr {
+			text = tuiBar.Render("▌") + " " + tuiTitle.Render(text)
+		}
+		foot = text + "\n  " + foot
+	}
+	used := strings.Count(b.String(), "\n") + strings.Count(foot, "\n") + 1
+	b.WriteString(strings.Repeat("\n", max(1, height-used)))
+	b.WriteString("  " + foot)
+	return b.String()
+}
+
+func (m tuiModel) size() (width, height int) {
+	width, height = m.width, m.height
+	if width == 0 || height == 0 { // before the first resize event
+		width, height = 80, 24
+	}
+	return width, height
+}
+
+// listRows is how many list lines fit between the page's fixed parts.
+func (m tuiModel) listRows(reserved int) int {
+	_, height := m.size()
+	head := 7
+	if height < 20 {
+		head = 4
+	}
+	return max(3, height-head-reserved)
+}
+
+func tuiFacts(rows [][2]string) string {
+	var b strings.Builder
+	for _, r := range rows {
+		if r[1] != "" {
+			b.WriteString("  " + tuiDim.Render(tuiCell(r[0], 13)) + r[1] + "\n")
+		}
+	}
+	return b.String()
+}
+
+func (m tuiModel) View() string {
+	width, _ := m.size()
+	var b strings.Builder
+	row := func(selected bool, line string) {
+		line = tuiCell(" "+line, min(width-4, 108))
+		if selected {
+			line = tuiSel.Render(line)
+		}
+		b.WriteString("  " + line + "\n")
+	}
 	switch m.mode {
 	case "busy":
-		b.WriteString(m.spin.View() + " " + m.busyLabel + " …\n")
-		b.WriteString(tuiDim.Render("Downloads and installs run in the background; please wait."))
-		return b.String()
+		return m.page(m.spin.View()+" "+m.busyLabel+"…", "  "+tuiDim.Render("Downloading and installing can take a moment.")+"\n", "ctrl+c quit")
 
 	case "confirm":
-		lines := []string{tuiTitle.Render(m.confirm.label)}
+		lines := []string{tuiTitle.Render(m.confirm.label + "?")}
 		if m.confirm.source != "" {
-			lines = append(lines, "", "Source: "+m.confirm.source)
+			lines = append(lines, "", tuiDim.Render("From"), tuiTrunc(m.confirm.source, width-14))
 		}
 		if m.confirm.kind == "rm" {
-			lines = append(lines, tuiDim.Render("User settings are kept."))
+			lines = append(lines, "", "Your settings are kept.")
 		}
-		lines = append(lines, "", "Proceed? [y/N]")
-		b.WriteString(tuiBorder.Render(strings.Join(lines, "\n")))
-		return b.String()
+		lines = append(lines, "", tuiTitle.Render("y")+" yes    "+tuiTitle.Render("n")+" no")
+		box := tuiBorder.Render(strings.Join(lines, "\n"))
+		return m.page("", "  "+strings.ReplaceAll(box, "\n", "\n  ")+"\n", "")
 
 	case "installed":
-		b.WriteString(tuiTitle.Render("Brunton — installed apps") + "\n\n")
-		if len(m.apps) == 0 {
-			b.WriteString(tuiDim.Render("Nothing installed yet. Press / to search the catalogs.") + "\n")
+		note := fmt.Sprintf("%d apps installed", len(m.apps))
+		if len(m.apps) == 1 {
+			note = "1 app installed"
 		}
-		for i, a := range m.apps {
-			line := fmt.Sprintf("%-22s %-24s %-12s %s", tuiTrunc(a.ID, 22), tuiTrunc(a.Name, 24), a.Version, a.updateMethod())
-			if i == m.cursor {
-				b.WriteString(tuiSel.Render("▸ "+line) + "\n")
-			} else {
-				b.WriteString("  " + line + "\n")
+		if len(m.apps) == 0 {
+			note = "install anything. no root."
+			b.WriteString("  Nothing installed yet. Press " + tuiTitle.Render("/") + " to search the catalogs.\n")
+		} else {
+			name := min(30, max(14, width-70))
+			b.WriteString("  " + tuiDim.Render(" "+tuiCell("Name", name)+tuiCell("Version", 16)+tuiCell("Updates", 30)+"Source") + "\n")
+			from, to := tuiWindow(m.cursor, len(m.apps), m.listRows(5))
+			for i := from; i < to; i++ {
+				a := m.apps[i]
+				row(i == m.cursor, tuiCell(a.Name, name-1)+" "+tuiCell(a.Version, 15)+" "+tuiCell(a.updates(), 30)+a.origin())
 			}
 		}
+		keys := "enter details   u update   U update all   x remove   / search   q quit"
 		if m.update.Available {
-			b.WriteString("\n" + tuiOK.Render("Brunton "+m.update.Latest+" is available · b to update") + "\n")
+			keys = "b update Brunton   " + keys
+			note += "    " + tuiTitle.Render("Brunton "+m.update.Latest+" is available")
 		}
-		b.WriteString("\n" + tuiDim.Render("enter details · u update · U update all · x uninstall · / search · q quit"))
+		return m.page(note, b.String(), keys)
 
 	case "search":
-		b.WriteString(tuiTitle.Render("Brunton — catalog search") + "\n\n")
-		b.WriteString(m.input.View() + "\n\n")
-		limit := m.height - 8
-		if limit < 5 {
-			limit = 5
+		note := "type a name"
+		if m.input.Value() != "" {
+			note = fmt.Sprintf("%d apps found", len(m.hits))
 		}
-		for i, h := range m.hits {
-			if i >= limit {
-				b.WriteString(tuiDim.Render(fmt.Sprintf("… %d more — keep typing to narrow", len(m.hits)-limit)) + "\n")
-				break
-			}
-			line := fmt.Sprintf("%-28s %-9s %s", tuiTrunc(h.Name, 28), h.Catalog, tuiTrunc(h.Description, max(10, m.width-44)))
-			if i == m.hitCursor {
-				b.WriteString(tuiSel.Render("▸ "+line) + "\n")
-			} else {
-				b.WriteString("  " + line + "\n")
-			}
+		b.WriteString("  " + m.input.View() + "\n\n")
+		name := min(30, max(16, width/3))
+		from, to := tuiWindow(m.hitCursor, len(m.hits), m.listRows(6))
+		for i := from; i < to; i++ {
+			h := m.hits[i]
+			row(i == m.hitCursor, tuiCell(h.Name, name-1)+" "+tuiCell(h.Catalog, 10)+tuiTrunc(h.Description, max(10, min(width-4, 108)-name-12)))
 		}
-		if len(m.hits) == 0 && m.input.Value() != "" {
-			b.WriteString(tuiDim.Render("no matches") + "\n")
-		}
-		b.WriteString("\n" + tuiDim.Render("enter details · ctrl+r refresh catalogs · esc back"))
+		return m.page(note, b.String(), "↑↓ choose   enter details   ctrl+r refresh catalogs   esc back")
 
 	case "detail":
 		d := m.detail
 		if d == nil {
 			return ""
 		}
-		b.WriteString(tuiTitle.Render(d.Name) + "\n\n")
+		fit := func(s string) string { return tuiTrunc(s, width-18) }
+		b.WriteString("  " + tuiTitle.Render(d.Name) + "\n  " + tuiBar.Render(strings.Repeat("▀", max(1, lipgloss.Width(d.Name)))) + "\n")
+		keys := "esc back"
 		if d.Installed && d.App != nil {
 			a := d.App
-			b.WriteString(fmt.Sprintf("  installed  : %s %s\n", a.Name, a.Version))
-			b.WriteString(fmt.Sprintf("  id         : %s\n", a.ID))
-			b.WriteString(fmt.Sprintf("  updates    : %s\n", a.updateMethod()))
-			if a.SourceURL != "" {
-				b.WriteString(fmt.Sprintf("  source     : %s\n", a.SourceURL))
-			}
-			if a.Catalog != "" {
-				b.WriteString(fmt.Sprintf("  catalog    : %s\n", a.Catalog))
-			}
+			rows := [][2]string{{"Version", a.Version}, {"Updates", a.updates()}, {"Source", a.origin()}, {"Link", fit(a.SourceURL)}}
 			if f := d.Details; f != nil {
-				b.WriteString(fmt.Sprintf("  app        : %s\n", f.App))
-				if f.MenuEntry != "" {
-					b.WriteString(fmt.Sprintf("  menu entry : %s\n", f.MenuEntry))
-				}
+				rows = append(rows, [2]string{"App", fit(f.App)}, [2]string{"Menu entry", fit(f.MenuEntry)})
 				for _, l := range f.Launchers {
-					b.WriteString(fmt.Sprintf("  launcher   : %s\n", l))
+					rows = append(rows, [2]string{"Command", fit(l)})
 				}
-				if n := len(f.Icons); n > 0 {
-					b.WriteString(fmt.Sprintf("  icon       : %s\n", f.Icons[n-1]))
+				if len(f.Icons) > 0 {
+					rows = append(rows, [2]string{"Icon", fit(f.Icons[0])})
 				}
 			}
+			b.WriteString(tuiFacts(rows))
+			keys = "u update   x remove   esc back"
 		} else {
 			if d.Description != "" {
-				b.WriteString("  " + tuiTrunc(d.Description, max(20, m.width-6)) + "\n")
+				b.WriteString("  " + tuiTrunc(d.Description, width-6) + "\n\n")
 			}
-			b.WriteString(fmt.Sprintf("  catalog    : %s\n", d.Catalog))
-			if d.Author != "" {
-				b.WriteString(fmt.Sprintf("  author     : %s\n", d.Author))
-			}
-			if d.License != "" {
-				b.WriteString(fmt.Sprintf("  license    : %s\n", d.License))
-			}
+			rows := [][2]string{{"Catalog", d.Catalog}, {"Author", fit(d.Author)}, {"License", fit(d.License)}}
 			if d.GitHub != "" {
-				b.WriteString(fmt.Sprintf("  repo       : https://github.com/%s\n", d.GitHub))
+				rows = append(rows, [2]string{"Code", "https://github.com/" + d.GitHub})
 			}
 			if d.Release != nil {
-				b.WriteString(fmt.Sprintf("  version    : %s\n", d.Release.Version))
-				for _, as := range d.Release.Assets {
-					b.WriteString(fmt.Sprintf("  asset      : %s\n", as.URL))
+				rows = append(rows, [2]string{"Version", d.Release.Version}, [2]string{"Download", fit(d.InstallURL)})
+				if d.InstallURL != "" {
+					keys = "i install   esc back"
 				}
 			}
-			if d.ResolveError != "" {
-				b.WriteString(tuiErr.Render("  resolve    : "+d.ResolveError) + "\n")
-			}
+			rows = append(rows, [2]string{"Problem", fit(d.ResolveError)})
+			b.WriteString(tuiFacts(rows))
 		}
-		keys := "esc back"
+		note := "available to install"
 		if d.Installed {
-			keys = "u update · x uninstall · esc back"
-		} else if d.Release != nil && len(d.Release.Assets) > 0 {
-			keys = "i install · esc back"
+			note = "installed"
 		}
-		b.WriteString("\n" + tuiDim.Render(keys))
+		return m.page(note, b.String(), keys)
 	}
-
-	if m.status != "" {
-		style := tuiOK
-		if m.statusErr {
-			style = tuiErr
-		}
-		b.WriteString("\n\n" + style.Render(tuiTrunc(m.status, max(20, m.width-4))))
-	}
-	return b.String()
+	return ""
 }

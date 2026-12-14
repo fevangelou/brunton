@@ -394,3 +394,83 @@ func TestDetailsOfCLIToolsHaveNoMenuEntry(t *testing.T) {
 		t.Errorf("app = %q missing %v, want the (missing) app folder", d.App, d.Missing)
 	}
 }
+
+// "…/latest" links redirect to the real file; that name is the useful one.
+func TestDownloadIsNamedAfterTheRealFile(t *testing.T) {
+	old := http.DefaultClient.Transport
+	t.Cleanup(func() { http.DefaultClient.Transport = old })
+	http.DefaultClient.Transport = roundTripper(func(r *http.Request) (*http.Response, error) {
+		h, status := http.Header{}, 200
+		if r.URL.Path == "/cursor/latest" {
+			h.Set("Location", "https://cdn.test/linux/Cursor-3.34.14-x86_64.AppImage?sig=1")
+			status = 302
+		}
+		if r.URL.Path == "/mirror/App-1.0.AppImage" {
+			h.Set("Location", "https://cdn.test/blob/8f3a2c")
+			status = 302
+		}
+		return &http.Response{StatusCode: status, Status: fmt.Sprint(status), Header: h, Body: io.NopCloser(strings.NewReader("x")), Request: r}, nil
+	})
+	for url, want := range map[string]string{
+		"https://x.test/cursor/latest":           "Cursor-3.34.14-x86_64.AppImage",
+		"https://x.test/mirror/App-1.0.AppImage": "App-1.0.AppImage", // the target's name is worse
+		"https://x.test/App-2.0.AppImage":        "App-2.0.AppImage",
+	} {
+		if got := filepath.Base(downloadFile(url, t.TempDir())); got != want {
+			t.Errorf("%s saved as %s, want %s", url, got, want)
+		}
+	}
+}
+
+func TestGoogleAppsHaveProperNames(t *testing.T) {
+	for _, e := range googleEntries {
+		if e.cli {
+			continue
+		}
+		if e.title == "" || slugify(e.title) != e.name {
+			t.Errorf("%s: title %q must be a proper name that keeps the id", e.name, e.title)
+		}
+	}
+}
+
+func TestDetailsListIconsLargestFirst(t *testing.T) {
+	sandbox(t)
+	d := detailsOf(installedApp{dir: "/x", meta: &metadata{ID: "a", Icons: []string{"1024x1024/apps/a.png", "16x16/apps/a.png", "256x256/apps/a.png", "64x64/apps/a.png", "scalable/apps/a.svg"}}})
+	var got []string
+	for _, p := range d.Icons {
+		got = append(got, filepath.Base(filepath.Dir(filepath.Dir(p))))
+	}
+	if s := strings.Join(got, " "); s != "scalable 1024x1024 256x256 64x64 16x16" {
+		t.Errorf("order = %s", s)
+	}
+}
+
+// Android Studio ships bin/format.sh, bin/inspect.sh, … next to its launcher.
+func TestLauncherOfIntelliJPlatformApps(t *testing.T) {
+	build := func(t *testing.T, info string, files ...string) tarAppInfo {
+		root := filepath.Join(t.TempDir(), "android-studio")
+		os.MkdirAll(filepath.Join(root, "bin"), 0o755)
+		os.WriteFile(filepath.Join(root, "product-info.json"), []byte(info), 0o644)
+		for _, f := range files {
+			os.WriteFile(filepath.Join(root, "bin", f), []byte("#!/bin/sh\n"), 0o755)
+		}
+		return analyzeTarApp(filepath.Dir(root), "x.tar.gz")
+	}
+	files := []string{"format.sh", "game-tools.sh", "inspect.sh", "studio", "studio.sh"}
+	t.Run("declared", func(t *testing.T) {
+		ti := build(t, `{"name":"Android Studio","launch":[{"os":"Windows","launcherPath":"bin/studio64.exe"},{"os":"Linux","launcherPath":"bin/studio","startupWmClass":"jetbrains-studio"}]}`, files...)
+		if filepath.Base(ti.binary) != "studio" || ti.wmClass != "jetbrains-studio" {
+			t.Errorf("launcher %s, class %q", ti.binary, ti.wmClass)
+		}
+	})
+	t.Run("guessed", func(t *testing.T) {
+		if ti := build(t, `{"name":"Android Studio"}`, files...); !strings.HasPrefix(filepath.Base(ti.binary), "studio") {
+			t.Errorf("launcher %s", ti.binary)
+		}
+	})
+	t.Run("declared path must stay inside", func(t *testing.T) {
+		if ti := build(t, `{"name":"Android Studio","launch":[{"os":"Linux","launcherPath":"../../../../bin/sh"}]}`, files...); !strings.HasPrefix(filepath.Base(ti.binary), "studio") {
+			t.Errorf("launcher %s", ti.binary)
+		}
+	})
+}

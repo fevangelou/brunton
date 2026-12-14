@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -339,5 +340,32 @@ func TestTUIOffersBruntonUpdate(t *testing.T) {
 	}
 	if m = press(tuiModel{mode: "installed"}, "b"); m.mode != "installed" {
 		t.Error("b must do nothing without an update")
+	}
+}
+
+func TestTUIListsScrollWithTheCursor(t *testing.T) {
+	m := tuiModel{mode: "installed", width: 100, height: 24, cursor: 39}
+	for i := 0; i < 40; i++ {
+		m.apps = append(m.apps, tuiApp{ID: fmt.Sprintf("app%02d", i), Name: fmt.Sprintf("App %02d", i)})
+	}
+	view := m.View()
+	if !strings.Contains(view, "App 39") || strings.Contains(view, "App 00") {
+		t.Error("the selected app is not visible")
+	}
+	if n := strings.Count(view, "\n") + 1; n > 24 {
+		t.Errorf("view is %d lines high in a 24-line terminal", n)
+	}
+	m = tuiModel{mode: "search", width: 100, height: 24, hitCursor: 49}
+	for i := 0; i < 50; i++ {
+		m.hits = append(m.hits, tuiHit{Name: fmt.Sprintf("hit%02d", i), Catalog: "am"})
+	}
+	if view := m.View(); !strings.Contains(view, "hit49") || strings.Count(view, "\n")+1 > 24 {
+		t.Error("the selected result is not visible")
+	}
+}
+
+func TestTUITruncatesByCharacter(t *testing.T) {
+	if got := tuiTrunc("ααααα", 4); got != "ααα…" {
+		t.Errorf("got %q", got)
 	}
 }

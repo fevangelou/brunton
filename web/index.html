@@ -433,7 +433,7 @@ async function openInfo(ref) {
       ['Source', esc(origin(a))], ['Installed', esc(day(a.installed_at))], ['Last updated', esc(day(a.updated_at))],
     ]) + '<h3>On this computer</h3>' + rows([
       [f.size || !bundle(a) ? 'App' : 'App folder', path(f.app) + size], ['Program', path(f.binary)], ['Menu entry', path(f.menuEntry)],
-      [f.launchers.length > 1 ? 'Commands' : 'Command', paths(f.launchers)], [f.icons.length > 1 ? 'Icons' : 'Icon', paths(f.icons)],
+      [f.launchers.length > 1 ? 'Commands' : 'Command', paths(f.launchers)], ['Icon', f.icons.length && path(f.icons[0]) + (f.icons.length > 1 ? `<div>and ${plural(f.icons.length - 1, 'other size', 'other sizes')}</div>` : '')],
       ['Opens', path((f.mimeTypes || '').split(';').join(', '))],
     ]) + '<h3>Where it came from</h3>' + rows([
       ['Link', path(a.source_url)], ['File', path(f.sourceFile)], ['Catalog entry', path(a.catalog && a.catalog + ':' + a.catalog_id)],

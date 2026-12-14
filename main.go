@@ -1217,6 +1217,16 @@ func fileKind(path string) string {
 	return ""
 }
 
+func hasAppExt(name string) bool {
+	name = strings.ToLower(name)
+	for _, ext := range []string{".appimage", ".tar.gz", ".tgz", ".tar.xz", ".zip"} {
+		if strings.HasSuffix(name, ext) {
+			return true
+		}
+	}
+	return false
+}
+
 // downloadFile fetches a URL into destDir, returning the saved path.
 func downloadFile(rawURL, destDir string) string {
 	u, err := url.Parse(rawURL)
@@ -1253,6 +1263,10 @@ func downloadFile(rawURL, destDir string) string {
 	if name == "" || name == "." || name == "/" {
 		if p, err := url.PathUnescape(u.Path); err == nil {
 			name = filepath.Base(p)
+		}
+		// "…/latest" style links redirect to the properly named file
+		if final, err := url.PathUnescape(resp.Request.URL.Path); err == nil && !hasAppExt(name) && hasAppExt(final) {
+			name = filepath.Base(final)
 		}
 	}
 	if name == "" || name == "." || name == "/" {
@@ -1637,6 +1651,7 @@ func resolveDart() (string, string, error) {
 
 type googleEntry struct {
 	name    string
+	title   string // GUI apps: name shown in menus and lists
 	desc    string
 	cli     bool     // CLI/SDK: install files + bin symlinks, no desktop entry
 	bins    []string // CLI: executables to link into ~/.local/bin
@@ -1663,11 +1678,11 @@ func antigravityResolver(base string) func() (string, string, error) {
 }
 
 var googleEntries = []googleEntry{
-	{name: "antigravity", desc: "Google Antigravity — agentic desktop app for launching, guiding and monitoring AI agents", resolve: antigravityResolver("Antigravity.tar.gz")},
-	{name: "antigravity-ide", desc: "Google Antigravity IDE — standalone AI-first code editor with integrated agent panels", resolve: antigravityResolver("Antigravity IDE.tar.gz")},
-	{name: "android-studio", desc: "Android Studio — the official IDE for Android app development, with Gemini", archs: []string{"amd64"}, resolve: pageResolver("https://developer.android.com/studio", `https://[^"]*linux[^"]*\.tar\.gz`)},
-	{name: "chrome-for-testing", desc: "Chrome for Testing — stable-channel Chrome build for automated testing (portable zip)", resolve: resolveChromeForTesting},
-	{name: "chromium", desc: "Chromium — continuous snapshot builds of the open-source browser behind Chrome", archs: []string{"amd64"}, resolve: resolveChromiumSnapshot},
+	{name: "antigravity", title: "Antigravity", desc: "Google Antigravity — agentic desktop app for launching, guiding and monitoring AI agents", resolve: antigravityResolver("Antigravity.tar.gz")},
+	{name: "antigravity-ide", title: "Antigravity IDE", desc: "Google Antigravity IDE — standalone AI-first code editor with integrated agent panels", resolve: antigravityResolver("Antigravity IDE.tar.gz")},
+	{name: "android-studio", title: "Android Studio", desc: "Android Studio — the official IDE for Android app development, with Gemini", archs: []string{"amd64"}, resolve: pageResolver("https://developer.android.com/studio", `https://[^"]*linux[^"]*\.tar\.gz`)},
+	{name: "chrome-for-testing", title: "Chrome for Testing", desc: "Chrome for Testing — stable-channel Chrome build for automated testing (portable zip)", resolve: resolveChromeForTesting},
+	{name: "chromium", title: "Chromium", desc: "Chromium — continuous snapshot builds of the open-source browser behind Chrome", archs: []string{"amd64"}, resolve: resolveChromiumSnapshot},
 	{name: "flutter", desc: "Flutter SDK — Google's UI toolkit for building natively compiled multi-platform apps", cli: true, bins: []string{"flutter", "dart"}, archs: []string{"amd64", "arm64"}, resolve: resolveFlutter},
 	{name: "dart-sdk", desc: "Dart SDK — the Dart language compiler and tooling (stable channel)", cli: true, bins: []string{"dart"}, archs: []string{"amd64", "arm64"}, resolve: resolveDart},
 	{name: "android-platform-tools", desc: "Android SDK Platform-Tools — adb and fastboot", cli: true, bins: []string{"adb", "fastboot"}, archs: []string{"amd64"}, resolve: fixedResolver("https://dl.google.com/android/repository/platform-tools-latest-linux.zip")},
@@ -2412,6 +2427,7 @@ type tarAppInfo struct {
 	version string
 	icon    string // absolute path to an icon file ("" if none)
 	desktop string // bundled .desktop path, if any
+	wmClass string // window class declared by the app, if any
 }
 
 var tarArchSuffixRe = regexp.MustCompile(`[-_](x86_64|amd64|x64|arm64|aarch64|i686|linux64|linux-x64|linux_x64|linux|Linux)([-_.].*)?$`)
@@ -2450,7 +2466,9 @@ func findTarBinary(root, name string) string {
 	binDir := filepath.Join(root, "bin")
 	if sh, _ := filepath.Glob(filepath.Join(binDir, "*.sh")); len(sh) > 0 {
 		for _, s := range sh {
-			if slug != "" && strings.Contains(strings.ToLower(filepath.Base(s)), slug) {
+			// either way round: "android-studio" ↔ studio.sh
+			base := strings.TrimSuffix(strings.ToLower(filepath.Base(s)), ".sh")
+			if slug != "" && (strings.Contains(base, slug) || len(base) >= 4 && strings.Contains(slug, base)) {
 				return s
 			}
 		}
@@ -2536,11 +2554,22 @@ func analyzeTarApp(extractRoot, origName string) tarAppInfo {
 			Name        string `json:"name"`
 			Version     string `json:"version"`
 			SvgIconPath string `json:"svgIconPath"`
+			Launch      []struct {
+				OS             string `json:"os"`
+				LauncherPath   string `json:"launcherPath"`
+				StartupWMClass string `json:"startupWmClass"`
+			} `json:"launch"`
 		}
 		if json.Unmarshal(data, &pi) == nil {
 			productName, productVersion = pi.Name, pi.Version
 			if pi.SvgIconPath != "" && fileExists(filepath.Join(root, pi.SvgIconPath)) {
 				ti.icon = filepath.Join(root, pi.SvgIconPath)
+			}
+			for _, l := range pi.Launch {
+				if strings.EqualFold(l.OS, "Linux") && filepath.IsLocal(l.LauncherPath) && fileExists(filepath.Join(root, l.LauncherPath)) {
+					ti.binary, ti.wmClass = filepath.Join(root, l.LauncherPath), l.StartupWMClass
+					break
+				}
 			}
 		}
 	}
@@ -2636,7 +2665,9 @@ func analyzeTarApp(extractRoot, origName string) tarAppInfo {
 			}
 		}
 	}
-	ti.binary = findTarBinary(root, ti.name)
+	if ti.binary == "" {
+		ti.binary = findTarBinary(root, ti.name)
+	}
 	if ti.icon == "" || !fileExists(ti.icon) {
 		ti.icon = findTarIcon(root, ti.name, ti.desktop)
 	}
@@ -2809,6 +2840,9 @@ func cmdInstallBundle(path string, force bool, sourceURL, catalog, catalogID, ve
 		de.set("Name", ti.name)
 		de.set("Terminal", "false")
 		de.set("Exec", "AppRun %U")
+		if ti.wmClass != "" {
+			de.set("StartupWMClass", ti.wmClass) // lets docks match the window to this entry
+		}
 		if fileExists(filepath.Join(appTree, "product-info.json")) ||
 			fileExists(filepath.Join(appTree, "resources", "app.asar")) ||
 			fileExists(filepath.Join(appTree, "chrome-sandbox")) {
@@ -3072,6 +3106,8 @@ func cmdInstallDispatch(path string, force bool, sourceURL, catalog, catalogID, 
 		if e := googleEntryByName(catalogID); e != nil && e.cli {
 			cmdInstallCLI(path, force, sourceURL, catalog, catalogID, versionHint, e.bins)
 			return
+		} else if e != nil {
+			nameHint = e.title
 		}
 	}
 	cmdInstallBundle(path, force, sourceURL, catalog, catalogID, versionHint, nameHint)
@@ -3488,7 +3524,12 @@ func cmdList() {
 		info("No AppImages installed via brunton.")
 		return
 	}
-	info("%s", paint("1", fmt.Sprintf("%-20s %-24s %-12s %s", "ID", "NAME", "VERSION", "UPDATE")))
+	idWidth, verWidth := 20, 12
+	for _, a := range apps {
+		idWidth, verWidth = max(idWidth, len(a.meta.ID)), max(verWidth, len(a.meta.Version))
+	}
+	row := fmt.Sprintf("%%-%ds %%-24s %%-%ds %%s", idWidth, verWidth)
+	info("%s", paint("1", fmt.Sprintf(row, "ID", "NAME", "VERSION", "UPDATE")))
 	for _, a := range apps {
 		ver := a.meta.Version
 		if ver == "" {
@@ -3499,7 +3540,7 @@ func cmdList() {
 			name = name[:23] + "…"
 		}
 		// UPDATE is the last column, so ANSI codes cannot break alignment
-		info("%-20s %-24s %-12s %s", a.meta.ID, name, ver, paintMethod(a.meta.updateMethod()))
+		info(row, a.meta.ID, name, ver, paintMethod(a.meta.updateMethod()))
 	}
 	info("\n%s", updateLegend(true))
 }
@@ -3605,7 +3646,16 @@ func detailsOf(a installedApp) appDetails {
 			d.Comment = e.get("Desktop Entry", "Comment", "")
 		}
 	}
-	for _, rel := range m.Icons {
+	icons := append([]string{}, m.Icons...)
+	size := func(rel string) int {
+		if strings.HasPrefix(rel, "scalable/") {
+			return 1 << 20
+		}
+		n, _ := strconv.Atoi(strings.SplitN(rel, "x", 2)[0])
+		return n
+	}
+	sort.SliceStable(icons, func(i, j int) bool { return size(icons[i]) > size(icons[j]) })
+	for _, rel := range icons {
 		d.Icons = append(d.Icons, filepath.Join(iconsDir(), rel))
 	}
 	if m.SourcePath != "" && fileExists(m.SourcePath) {
