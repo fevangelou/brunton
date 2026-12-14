@@ -144,6 +144,7 @@ td:first-child:not(:last-child) {min-width:12rem;}
 .logos {display:flex;flex-wrap:wrap;gap:.7rem;}
 .logo {width:28px;height:28px;background:currentColor;mask-position:center;mask-repeat:no-repeat;mask-size:contain;}
 .family {margin-top:2rem;}
+.family p {max-width:none;}
 .distros {display:flex;flex-wrap:wrap;gap:.75rem 2rem;margin-bottom:.5rem;font-weight:650;}
 .distros li {display:flex;align-items:center;gap:.6rem;}
 .columns {display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));gap:2.5rem clamp(2rem, 6vw, 5rem);margin-top:4rem;}
