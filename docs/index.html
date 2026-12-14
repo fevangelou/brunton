@@ -18,7 +18,7 @@
         <meta property="og:url" content="https://brunton.nuevvo.com/">
         <meta property="og:title" content="Brunton: install anything. no root.">
         <meta property="og:description" content="Brunton installs AppImages and tar.gz, tar.xz and zip app bundles as proper Linux desktop apps, with a menu entry, icon and updates. Command line, terminal UI and web UI. No root, no dependencies, free and open source.">
-        <meta property="og:image" content="https://brunton.nuevvo.com/assets/img/og-image.png?v=6963df4e">
+        <meta property="og:image" content="https://brunton.nuevvo.com/assets/img/og-image.png?v=0064a52d">
         <meta property="og:image:width" content="1200">
         <meta property="og:image:height" content="630">
         <meta property="og:image:alt" content="The Brunton logo above its web UI, which lists installed apps">
@@ -26,7 +26,7 @@
         <meta name="twitter:site" content="@nuevvo">
         <meta name="twitter:title" content="Brunton: install anything. no root.">
         <meta name="twitter:description" content="Brunton installs AppImages and tar.gz, tar.xz and zip app bundles as proper Linux desktop apps, with a menu entry, icon and updates. Command line, terminal UI and web UI. No root, no dependencies, free and open source.">
-        <meta name="twitter:image" content="https://brunton.nuevvo.com/assets/img/og-image.png?v=6963df4e">
+        <meta name="twitter:image" content="https://brunton.nuevvo.com/assets/img/og-image.png?v=0064a52d">
 
         <script type="application/ld+json">
 {
@@ -107,7 +107,7 @@
         <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
         <link rel="preload" href="assets/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
         <link rel="stylesheet" href="https://supermodal.nuevvo.com/dist/1.1.1/supermodal.min.css">
-        <link rel="stylesheet" href="assets/css/site.css?t=6963df4e">
+        <link rel="stylesheet" href="assets/css/site.css?t=0064a52d">
     </head>
     <body id="top">
         <a class="skip" href="#main">Skip to content</a>
@@ -118,6 +118,7 @@
                     <ul>
                         <li><a href="#why">Why</a></li>
                         <li><a href="#faces">See it</a></li>
+                        <li><a href="demo/">Demo</a></li>
                         <li><a href="#install">Install</a></li>
                         <li><a href="#catalogs">Catalogs</a></li>
                         <li><a href="#updates">Updates</a></li>
@@ -148,7 +149,7 @@
                         </div>
                         <div role="tabpanel" id="p-amd" aria-labelledby="t-amd"><div class="cmd"><pre tabindex="0"><code>mkdir -p ~/.local/bin &amp;&amp; curl -fsSL -o ~/.local/bin/brunton https://github.com/fevangelou/brunton/releases/latest/download/brunton-linux-amd64 &amp;&amp; chmod +x ~/.local/bin/brunton</code></pre><button type="button" class="copy">Copy</button></div></div>
                         <div role="tabpanel" id="p-arm" aria-labelledby="t-arm"><div class="cmd"><pre tabindex="0"><code>mkdir -p ~/.local/bin &amp;&amp; curl -fsSL -o ~/.local/bin/brunton https://github.com/fevangelou/brunton/releases/latest/download/brunton-linux-arm64 &amp;&amp; chmod +x ~/.local/bin/brunton</code></pre><button type="button" class="copy">Copy</button></div></div>
-                        <p class="small">One static binary, no dependencies. Or use <a href="#install">your package manager</a>.</p>
+                        <p class="small">One static binary, no dependencies. Or use <a href="#install">your package manager</a>, or <a href="demo/">try the demo</a> first.</p>
                     </div>
                 </div>
             </section>
@@ -183,21 +184,22 @@
                         <button role="tab" id="t-cli" aria-controls="p-cli" aria-selected="false"><span>cli</span><i class="bar"></i></button>
                     </div>
                     <div class="face" role="tabpanel" id="p-web" aria-labelledby="t-web">
-                        <video controls muted loop playsinline preload="none" width="1000" height="700" poster="images/screenshots/brunton-web.png?v=6963df4e" src="images/screenshots/brunton-web.mp4?v=6963df4e" aria-label="The web UI installs an app from a pasted link and shows where its files are"></video>
+                        <video controls muted loop playsinline preload="none" width="1000" height="700" poster="images/screenshots/brunton-web.png?v=0064a52d" src="images/screenshots/brunton-web.mp4?v=0064a52d" aria-label="The web UI installs an app from a pasted link and shows where its files are"></video>
                         <p><code>brunton gui</code> opens in your browser. Paste a link, watch the bar, done. Install it as a desktop app from its footer and it gets its own window, always ready if you let Brunton start at login.</p>
+                        <p><a class="btn" href="demo/">Try it in your browser</a></p>
                     </div>
                     <div class="face" role="tabpanel" id="p-tui" aria-labelledby="t-tui">
-                        <video controls muted loop playsinline preload="none" width="1132" height="652" poster="images/screenshots/brunton-tui.png?v=6963df4e" src="images/screenshots/brunton-tui.mp4?v=6963df4e" aria-label="The terminal UI lists apps, shows details and searches the catalogs"></video>
+                        <video controls muted loop playsinline preload="none" width="1132" height="652" poster="images/screenshots/brunton-tui.png?v=0064a52d" src="images/screenshots/brunton-tui.mp4?v=0064a52d" aria-label="The terminal UI lists apps, shows details and searches the catalogs"></video>
                         <p><code>brunton ui</code> runs in your terminal. Browse, search, install and update with the keyboard, also over SSH.</p>
                     </div>
                     <div class="face" role="tabpanel" id="p-cli" aria-labelledby="t-cli">
-                        <video controls muted loop playsinline preload="none" width="1132" height="652" poster="images/screenshots/brunton-cli.png?v=6963df4e" src="images/screenshots/brunton-cli.mp4?v=6963df4e" aria-label="The command line searches for Obsidian, installs it and lists all apps"></video>
+                        <video controls muted loop playsinline preload="none" width="1132" height="652" poster="images/screenshots/brunton-cli.png?v=0064a52d" src="images/screenshots/brunton-cli.mp4?v=0064a52d" aria-label="The command line searches for Obsidian, installs it and lists all apps"></video>
                         <p><code>brunton</code> does everything from the command line, and adds <code>--json</code> for your scripts.</p>
                     </div>
                     <ul class="stills">
-                        <li><a href="images/screenshots/brunton-web-dark.png?v=6963df4e" data-supermodal="screens" data-title="Web UI, dark" data-caption="The web UI follows your light or dark theme."><img src="images/screenshots/brunton-web-dark.png?v=6963df4e" width="640" height="430" loading="lazy" alt="Web UI in the dark theme, listing installed apps"></a></li>
-                        <li><a href="images/screenshots/brunton-web-details.png?v=6963df4e" data-supermodal="screens" data-title="App details" data-caption="Everything about an app: its files, menu entry, command, icon and source."><img src="images/screenshots/brunton-web-details.png?v=6963df4e" width="640" height="430" loading="lazy" alt="Details of Android Studio, with the location of its files"></a></li>
-                        <li><a href="images/screenshots/brunton-web-search.png?v=6963df4e" data-supermodal="screens" data-title="Search" data-caption="Search about 15,000 apps in three catalogs. Installed ones are marked."><img src="images/screenshots/brunton-web-search.png?v=6963df4e" width="640" height="430" loading="lazy" alt="Search results in the Google catalog"></a></li>
+                        <li><a href="images/screenshots/brunton-web-dark.png?v=0064a52d" data-supermodal="screens" data-title="Web UI, dark" data-caption="The web UI follows your light or dark theme."><img src="images/screenshots/brunton-web-dark.png?v=0064a52d" width="640" height="430" loading="lazy" alt="Web UI in the dark theme, listing installed apps"></a></li>
+                        <li><a href="images/screenshots/brunton-web-details.png?v=0064a52d" data-supermodal="screens" data-title="App details" data-caption="Everything about an app: its files, menu entry, command, icon and source."><img src="images/screenshots/brunton-web-details.png?v=0064a52d" width="640" height="430" loading="lazy" alt="Details of Android Studio, with the location of its files"></a></li>
+                        <li><a href="images/screenshots/brunton-web-search.png?v=0064a52d" data-supermodal="screens" data-title="Search" data-caption="Search about 15,000 apps in three catalogs. Installed ones are marked."><img src="images/screenshots/brunton-web-search.png?v=0064a52d" width="640" height="430" loading="lazy" alt="Search results in the Google catalog"></a></li>
                     </ul>
                 </div>
             </section>
@@ -365,7 +367,7 @@ brunton add ~/Downloads/App-2.0.AppImage   # or bring a newer file yourself</cod
             </div>
         </footer>
 
-        <script src="assets/js/site.js?t=6963df4e" defer></script>
+        <script src="assets/js/site.js?t=0064a52d" defer></script>
         <script src="https://supermodal.nuevvo.com/dist/1.1.1/supermodal.min.js" defer></script>
 
         <!-- Google Analytics -->

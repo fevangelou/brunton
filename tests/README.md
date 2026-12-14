@@ -14,6 +14,9 @@ source (`*_test.go` in the project root), because they test package internals.
 - `build-site.py`: writes `docs/index.html` and `docs/llms.txt` from
   `site/index.template.html`, `README.md` and `CHANGELOG.md`. Run it after
   changing any of them; never edit `docs/index.html` by hand.
+- `site/demo.js`: the simulated server behind `docs/demo/`, which is the app's
+  real page (`web/index.html`) with this in front of it. `site/demo-test.mjs`
+  uses the demo like a visitor.
 - `site/test.mjs`: clicks through the site at five sizes. `site/og.mjs`:
   rebuilds the social image.
 

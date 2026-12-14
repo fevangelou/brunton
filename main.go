@@ -1289,7 +1289,10 @@ func downloadFile(rawURL, destDir string) string {
 	if f := foreignByName(name); f != nil {
 		refuse(f, name, true)
 	}
-	if kind, _, _ := mime.ParseMediaType(resp.Header.Get("Content-Type")); kind == "text/html" {
+	// The first bytes, not the Content-Type, tell a web page from a file:
+	// servers do label AppImages as text/html, and login pages as downloads.
+	body := bufio.NewReaderSize(resp.Body, 256*1024)
+	if head, _ := body.Peek(512); looksLikeHTML(head) {
 		refuse(foreignOf("web"), name, true)
 	}
 	dest := filepath.Join(destDir, name)
@@ -1308,7 +1311,7 @@ func downloadFile(rawURL, destDir string) string {
 	buf := make([]byte, 256*1024)
 	lastPrint := time.Time{}
 	for {
-		n, rerr := resp.Body.Read(buf)
+		n, rerr := body.Read(buf)
 		if n > 0 {
 			if _, werr := out.Write(buf[:n]); werr != nil {
 				die("write failed: %v", werr)

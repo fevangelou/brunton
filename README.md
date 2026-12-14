@@ -81,7 +81,7 @@ This downloads the latest release, verifies its SHA-256 checksum, makes sure it 
 Use whichever suits the moment. They share the same engine, so an app you install in one shows up in the others.
 
 ### Web UI (`brunton gui`)
-Paste a link, watch the bar, done. Install it as a desktop app from its footer, and it opens in its own window.
+[Try the demo](https://brunton.nuevvo.com/demo/) in your browser, without installing anything. In the real one, paste a link, watch the bar, done. Install it as a desktop app from its footer, and it opens in its own window.
 
 ![Installing an app from a link in Brunton's web UI](docs/images/screenshots/brunton-web.gif)
 

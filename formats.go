@@ -71,6 +71,11 @@ func foreignByName(name string) *foreignFormat {
 	return nil
 }
 
+func looksLikeHTML(head []byte) bool {
+	text := bytes.ToLower(bytes.TrimSpace(bytes.TrimPrefix(head, []byte("\xef\xbb\xbf"))))
+	return bytes.HasPrefix(text, []byte("<!doctype html")) || bytes.HasPrefix(text, []byte("<html")) || bytes.HasPrefix(text, []byte("<head"))
+}
+
 func foreignByContent(path string) *foreignFormat {
 	f, err := os.Open(path)
 	if err != nil {
@@ -80,7 +85,6 @@ func foreignByContent(path string) *foreignFormat {
 	head := make([]byte, 512)
 	n, _ := f.Read(head)
 	head = head[:n]
-	text := bytes.ToLower(bytes.TrimSpace(head))
 	switch {
 	case bytes.HasPrefix(head, []byte("!<arch>\ndebian-binary")):
 		return foreignOf("deb")
@@ -90,7 +94,7 @@ func foreignByContent(path string) *foreignFormat {
 		return foreignOf("snap")
 	case bytes.HasPrefix(head, []byte("MZ")):
 		return foreignOf("windows")
-	case bytes.HasPrefix(text, []byte("<!doctype html")), bytes.HasPrefix(text, []byte("<html")):
+	case looksLikeHTML(head):
 		return foreignOf("web")
 	case bytes.HasPrefix(head, []byte("#!")):
 		return foreignOf("script")

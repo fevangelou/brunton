@@ -78,6 +78,7 @@ func TestUnsupportedLinksAreNotDownloaded(t *testing.T) {
 			h.Set("Content-Disposition", `attachment; filename="app.rpm"`)
 		case "/downloads":
 			h.Set("Content-Type", "text/html; charset=utf-8")
+			body = io.NopCloser(strings.NewReader("<!DOCTYPE html><html>"))
 		}
 		return &http.Response{StatusCode: status, Status: fmt.Sprint(status), Header: h, Body: body, Request: r}, nil
 	})
@@ -95,6 +96,41 @@ func TestUnsupportedLinksAreNotDownloaded(t *testing.T) {
 	}
 	if requests != 4 { // /latest makes two; a telling name makes none
 		t.Errorf("%d requests, want 4", requests)
+	}
+}
+
+// Servers mislabel files, and download links redirect: what arrives decides.
+func TestDownloadsAreJudgedByWhatArrives(t *testing.T) {
+	sandbox(t)
+	old := http.DefaultClient.Transport
+	t.Cleanup(func() { http.DefaultClient.Transport = old })
+	appimage := "\x7fELF\x02\x01\x01\x00AI\x02" + strings.Repeat("x", 600)
+	page := "<!DOCTYPE html><html>please log in</html>"
+	for name, tc := range map[string]struct{ contentType, disposition, body, saved string }{
+		"AppImage labelled as html":    {"text/html", `attachment; filename="bb-0.52.0-x86_64.AppImage"`, appimage, "bb-0.52.0-x86_64.AppImage"},
+		"AppImage without any name":    {"application/octet-stream", "", appimage, "linux"},
+		"login page instead of a file": {"application/octet-stream", `attachment; filename="bb.AppImage"`, page, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			http.DefaultClient.Transport = roundTripper(func(r *http.Request) (*http.Response, error) {
+				h := http.Header{"Content-Type": {tc.contentType}}
+				if tc.disposition != "" {
+					h.Set("Content-Disposition", tc.disposition)
+				}
+				return &http.Response{StatusCode: 200, Status: "200", Header: h, Body: io.NopCloser(strings.NewReader(tc.body)), Request: r}, nil
+			})
+			var saved string
+			f := caught(func() {
+				saved = downloadFile("https://getbb.test/download/linux?placement=hero&first_page=%2F", t.TempDir())
+			})
+			if tc.saved == "" {
+				if f.foreign == nil || f.foreign.Type != "web" {
+					t.Errorf("died with %q, saved %q; want it recognised as a web page", f.msg, saved)
+				}
+			} else if data, _ := os.ReadFile(saved); filepath.Base(saved) != tc.saved || string(data) != tc.body {
+				t.Errorf("saved %q (%d bytes), died with %q", saved, len(data), f.msg)
+			}
+		})
 	}
 }
 

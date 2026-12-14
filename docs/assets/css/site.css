@@ -94,6 +94,8 @@ section.wrap + section.wrap {border-top:2px solid var(--ink);}
 .copy {position:absolute;top:.7rem;right:.7rem;background:var(--ink);color:var(--paper);padding:.2rem .7rem;font-size:.9375rem;font-weight:650;}
 .copy:hover {outline:2px solid var(--ink);outline-offset:2px;}
 .btn {display:inline-block;margin-top:1.5rem;border:2px solid var(--ink);padding:.5rem 1.25rem;background:var(--ink);color:var(--paper);font-weight:650;text-decoration:none;}
+.wide .btn {border-color:var(--paper);background:var(--paper);color:var(--ink);}
+.wide .btn:hover {background:var(--ink);color:var(--paper);}
 .btn:hover {background:var(--paper);color:var(--ink);}
 
 /* --- Tabs: the bar marks the selected one --- */
