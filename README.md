@@ -9,7 +9,7 @@
 
 **Latest Version:** **v1.0**, released on December 14, 2026 ([CHANGELOG](CHANGELOG.md))
 
-Install AppImages and portable app bundles as proper **Linux** desktop apps, with one command and no root. Give **Brunton** a file, a link or just a name, and the app gets its menu entry, icon and terminal command, and can be updated or removed cleanly.
+**The installer AppImage never had.** Give **Brunton** an AppImage, a link to one, or just an app's name, and it becomes a proper **Linux** desktop app: menu entry, icon, terminal command, updates and a clean uninstall. One command, no root. Apps shipped as `tar.gz`, `tar.xz` or `zip` archives get the same treatment.
 
 **Brunton** ships as a single static binary with three faces: a **command line**, a **terminal UI** and a **web UI** you can install as a desktop app. It handles **AppImage**, **tar.gz**, **tar.xz** and **zip**, and searches about 15,000 apps across three catalogs.
 
@@ -23,7 +23,9 @@ brunton add obsidian                              # a name from the catalogs
 
 ## Why Brunton?
 
-An AppImage is a great way to ship an app and an awkward way to own one. It sits in `~/Downloads` with no icon and no menu entry, `myapp://` links don't open it, and updating means hunting for the next file. Apps shipped as plain archives, like Android Studio, are worse: you unpack them, find the launcher and write the desktop entry yourself.
+AppImage is a brilliant format: one file that runs on almost any Linux distribution, straight from the developer. It never caught on the way it deserved, for one reason: **there was never a proper installer for it.** Download one and it sits in `~/Downloads` with no icon and no menu entry, `myapp://` links don't open it, and updating means hunting for the next file. The tools that tried to fix this are mostly unfinished or no longer work, and the big platforms had their own formats and app stores to push, Snap and Flatpak among them, so nobody championed AppImage.
+
+**Brunton** is that missing installer: seamless, and done properly. It also handles apps shipped as plain archives, like Android Studio, which are even worse to set up by hand: unpack, find the launcher, write the desktop entry yourself.
 
 **Brunton** solves this with:
 - **Real desktop integration:** menu entry, icons in every size the app ships, link and file type handlers, and a command in `~/.local/bin`.

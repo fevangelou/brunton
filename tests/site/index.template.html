@@ -46,9 +46,8 @@
                 <a class="brand" href="#top" aria-label="Brunton, back to top"><svg class="wordmark" viewBox="0 0 1000 107.31" aria-hidden="true"><path transform="translate(-11.34 107.31)" d="{{wordmark}}"/></svg><span class="bar"></span></a>
                 <nav aria-label="Sections">
                     <ul>
-                        <li><a href="#why">Why</a></li>
                         <li><a href="#faces">See it</a></li>
-                        <li><a href="demo/">Demo</a></li>
+                        <li><a href="#why">Why</a></li>
                         <li><a href="#install">Install</a></li>
                         <li><a href="#catalogs">Catalogs</a></li>
                         <li><a href="#updates">Updates</a></li>
@@ -56,6 +55,7 @@
                         <li><a href="#changelog">Changelog</a></li>
                     </ul>
                 </nav>
+                <a class="try" href="demo/">Try the demo</a>
                 <a class="github" href="https://github.com/fevangelou/brunton">GitHub</a>
             </div>
         </header>
@@ -64,59 +64,46 @@
             <section class="hero wrap">
                 <div class="lockup">
                     <svg class="wordmark" viewBox="0 0 1000 107.31" role="img" aria-label="Brunton"><path transform="translate(-11.34 107.31)" d="{{wordmark}}"/></svg>
-                    <span class="bar"></span>
-                    <p class="slots"><span>install anything. no root.</span><span>cli / tui / web</span></p>
+                    <span class="bar" id="hero-bar"></span>
+                    <p class="slots"><span id="hero-status">install anything. no root.</span><span>cli / tui / web</span></p>
                 </div>
                 <div class="pitch">
                     <div>
-                        <h1>Any Linux app, properly installed.</h1>
-                        <p class="lead">Give Brunton a file, a link or just a name. The app gets its menu entry, its icon and a terminal command, and can be updated or removed cleanly. It works with AppImage, tar.gz, tar.xz and zip.</p>
+                        <h1>The installer AppImage never had.</h1>
+                        <p class="lead">Give Brunton an AppImage, a link to one, or just an app’s name. It becomes a proper desktop app: menu entry, icon, terminal command, updates and a clean uninstall. Apps shipped as tar.gz, tar.xz or zip get the same treatment.</p>
                     </div>
                     <div class="get">
+                        <h2 class="get-title">Get it in one line, no root</h2>
                         <div class="choose" role="tablist" aria-label="Processor">
                             <button role="tab" id="t-amd" aria-controls="p-amd" aria-selected="true">Intel / AMD</button>
                             <button role="tab" id="t-arm" aria-controls="p-arm" aria-selected="false">ARM</button>
                         </div>
                         <div role="tabpanel" id="p-amd" aria-labelledby="t-amd">{{block:Intel / AMD}}</div>
                         <div role="tabpanel" id="p-arm" aria-labelledby="t-arm">{{block:ARM}}</div>
-                        <p class="small">One static binary, no dependencies. Or use <a href="#install">your package manager</a>, or <a href="demo/">try the demo</a> first.</p>
+                        <h2 class="get-title">Or with your package manager</h2>
+                        <ul class="managers">
+                            <li><a href="#install" data-select-tab="t-debian"><span class="logo" style="mask-image:url(images/distros/debian.svg)"></span><span><strong>Debian</strong> <span class="mono">apt</span></span></a></li>
+                            <li><a href="#install" data-select-tab="t-fedora"><span class="logo" style="mask-image:url(images/distros/fedora.svg)"></span><span><strong>Fedora &amp; RHEL</strong> <span class="mono">dnf</span></span></a></li>
+                            <li><a href="#install" data-select-tab="t-arch"><span class="logo" style="mask-image:url(images/distros/archlinux.svg)"></span><span><strong>Arch</strong> <span class="mono">pacman</span></span></a></li>
+                            <li><a href="#install" data-select-tab="t-opensuse"><span class="logo" style="mask-image:url(images/distros/opensuse.svg)"></span><span><strong>openSUSE</strong> <span class="mono">zypper</span></span></a></li>
+                        </ul>
                     </div>
                 </div>
-            </section>
-
-            <section id="why" class="wrap">
-                <h2>An AppImage is easy to download and awkward to own</h2>
-                <p class="intro">Apps shipped as plain archives, like Android Studio, are worse: you unpack them, find the launcher and write the desktop entry yourself. Brunton does all of that for you.</p>
-                <div class="scroll">
-                    <table class="versus">
-                        <thead><tr><td></td><th scope="col">On its own</th><th scope="col">With Brunton</th></tr></thead>
-                        <tbody>
-                            <tr><th scope="row">Where it lives</th><td>Your Downloads folder, until you clean up</td><td>Its own place in your home folder</td></tr>
-                            <tr><th scope="row">In the app menu</th><td>Nowhere</td><td>There, with its name and icon</td></tr>
-                            <tr><th scope="row">Links like <code>myapp://</code></th><td>Don’t open it</td><td>Open it</td></tr>
-                            <tr><th scope="row">In a terminal</th><td><code>./Some-App-x86_64(1).AppImage</code></td><td><code>some-app</code></td></tr>
-                            <tr><th scope="row">A new version</th><td>Find the site, download it, swap the file</td><td><code>brunton update some-app</code></td></tr>
-                            <tr><th scope="row">Getting rid of it</th><td>Delete the file and hunt for leftovers</td><td><code>brunton rm some-app</code></td></tr>
-                        </tbody>
-                    </table>
-                </div>
-                <p>Pasted a <code>.deb</code>, an <code>.rpm</code> or a web page by mistake? Brunton tells you what it is and what to do with it on your system.</p>
-                <p>It never asks for root, never touches system files, and leaves your app settings alone.</p>
             </section>
 
             <section id="faces" class="wide">
                 <div class="wrap">
                     <h2>One app, three faces</h2>
-                    <p class="intro">Use whichever suits the moment. They share the same engine, so an app you install in one shows up in the others.</p>
+                    <p class="intro">Not just a command line. Use whichever suits the moment: they share the same engine, so an app you install in one shows up in the others. <a href="demo/">Try the web UI in your browser.</a></p>
                     <div class="faces-tabs" role="tablist" aria-label="Interfaces">
-                        <button role="tab" id="t-web" aria-controls="p-web" aria-selected="true"><span>web</span><i class="bar"></i></button>
-                        <button role="tab" id="t-tui" aria-controls="p-tui" aria-selected="false"><span>tui</span><i class="bar"></i></button>
-                        <button role="tab" id="t-cli" aria-controls="p-cli" aria-selected="false"><span>cli</span><i class="bar"></i></button>
+                        <button role="tab" id="t-web" aria-controls="p-web" aria-selected="true"><img src="images/screenshots/brunton-web.png?v={{stamp}}" width="1280" height="860" alt=""><span>web</span><i class="bar"></i></button>
+                        <button role="tab" id="t-tui" aria-controls="p-tui" aria-selected="false"><img src="images/screenshots/brunton-tui.png?v={{stamp}}" width="1132" height="652" alt=""><span>tui</span><i class="bar"></i></button>
+                        <button role="tab" id="t-cli" aria-controls="p-cli" aria-selected="false"><img src="images/screenshots/brunton-cli.png?v={{stamp}}" width="1132" height="652" alt=""><span>cli</span><i class="bar"></i></button>
                     </div>
                     <div class="face" role="tabpanel" id="p-web" aria-labelledby="t-web">
                         <video controls muted loop playsinline preload="none" width="1000" height="700" poster="images/screenshots/brunton-web.png?v={{stamp}}" src="images/screenshots/brunton-web.mp4?v={{stamp}}" aria-label="The web UI installs an app from a pasted link and shows where its files are"></video>
                         <p><code>brunton gui</code> opens in your browser. Paste a link, watch the bar, done. Install it as a desktop app from its footer and it gets its own window, always ready if you let Brunton start at login.</p>
-                        <p><a class="btn" href="demo/">Try it in your browser</a></p>
+                        <p><a class="btn" href="demo/">Try the demo</a></p>
                     </div>
                     <div class="face" role="tabpanel" id="p-tui" aria-labelledby="t-tui">
                         <video controls muted loop playsinline preload="none" width="1132" height="652" poster="images/screenshots/brunton-tui.png?v={{stamp}}" src="images/screenshots/brunton-tui.mp4?v={{stamp}}" aria-label="The terminal UI lists apps, shows details and searches the catalogs"></video>
@@ -134,9 +121,42 @@
                 </div>
             </section>
 
+            <section id="why" class="wrap">
+                <p class="mark" aria-hidden="true"><span>why</span><i class="bar"></i></p>
+                <h2>AppImage never had a proper installer</h2>
+                {{para:never a proper installer}}
+                {{para:is that missing installer}}
+                <div class="scroll">
+                    <table class="versus">
+                        <thead><tr><td></td><th scope="col">On its own</th><th scope="col">With Brunton</th></tr></thead>
+                        <tbody>
+                            <tr><th scope="row">Where it lives</th><td>Your Downloads folder, until you clean up</td><td>Its own place in your home folder</td></tr>
+                            <tr><th scope="row">In the app menu</th><td>Nowhere</td><td>There, with its name and icon</td></tr>
+                            <tr><th scope="row">Links like <code>myapp://</code></th><td>Don’t open it</td><td>Open it</td></tr>
+                            <tr><th scope="row">In a terminal</th><td><code>./Some-App-x86_64(1).AppImage</code></td><td><code>some-app</code></td></tr>
+                            <tr><th scope="row">A new version</th><td>Find the site, download it, swap the file</td><td><code>brunton update some-app</code></td></tr>
+                            <tr><th scope="row">Getting rid of it</th><td>Delete the file and hunt for leftovers</td><td><code>brunton rm some-app</code></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p>Pasted a <code>.deb</code>, an <code>.rpm</code> or a web page by mistake? Brunton tells you what it is and what to do with it on your system.</p>
+                <p>It never asks for root, never touches system files, and leaves your app settings alone.</p>
+            </section>
+
+
             <section id="install" class="wrap">
+                <p class="mark" aria-hidden="true"><span>install</span><i class="bar"></i></p>
                 <h2>Install it your way</h2>
-                <p class="intro">The <a href="#top">command at the top</a> works on any distribution and needs no root. If you prefer your package manager, pick your Linux family. Every release is installed with these exact commands on ten distributions before it counts as done.</p>
+                <h3 class="step">The binary, on any distribution</h3>
+                <p>Downloads Brunton into <code>~/.local/bin</code>. No root, no dependencies. Update it later with <code>brunton self-update</code>.</p>
+                <div class="choose" role="tablist" aria-label="Processor">
+                    <button role="tab" id="t-amd2" aria-controls="p-amd2" aria-selected="true">Intel / AMD</button>
+                    <button role="tab" id="t-arm2" aria-controls="p-arm2" aria-selected="false">ARM</button>
+                </div>
+                <div role="tabpanel" id="p-amd2" aria-labelledby="t-amd2">{{block:Intel / AMD}}</div>
+                <div role="tabpanel" id="p-arm2" aria-labelledby="t-arm2">{{block:ARM}}</div>
+                <h3 class="step">Or from your package manager</h3>
+                <p>Signed repositories for every major Linux family, so Brunton updates with the rest of your system. Every release is installed with these exact commands on ten distributions before it counts as done.</p>
                 <div class="families" role="tablist" aria-label="Linux family">
 {{family-tabs}}
                 </div>
@@ -144,7 +164,7 @@
                 <div class="columns">
                     <div>
                         <h3>Other distributions</h3>
-                        <p>Void, Gentoo, Slackware, SteamOS and others: use the <a href="#top">command at the top</a>. The binary has no dependencies and relies only on <a href="https://www.freedesktop.org">freedesktop.org</a> standards.</p>
+                        <p>Void, Gentoo, Slackware, SteamOS and others: use <a href="#install">the binary</a>. The binary has no dependencies and relies only on <a href="https://www.freedesktop.org">freedesktop.org</a> standards.</p>
                         <h3>Switching to a package</h3>
                         <p>Remove the copy in <code>~/.local/bin</code> first, because it would hide the packaged one. Your installed apps are not affected.</p>
                         {{block:Switching from}}
@@ -158,6 +178,7 @@
             </section>
 
             <section id="catalogs" class="wrap">
+                <p class="mark" aria-hidden="true"><span>catalogs</span><i class="bar"></i></p>
                 <h2>About 15,000 apps, by name</h2>
                 <p class="intro">Before it installs anything by name, Brunton shows the app’s details and the exact download link, and asks first.</p>
                 <dl class="catalogs">
@@ -168,6 +189,7 @@
             </section>
 
             <section id="updates" class="wrap">
+                <p class="mark" aria-hidden="true"><span>updates</span><i class="bar"></i></p>
                 <h2>It knows how each app gets new versions</h2>
                 <p class="intro"><code>brunton ls</code> shows it at a glance. Whatever it says, <code>brunton update</code> can fetch new versions of any app installed from a link or a catalog.</p>
                 {{table:How Apps Are Updated}}
@@ -176,11 +198,13 @@
             </section>
 
             <section id="safety" class="wrap">
+                <p class="mark" aria-hidden="true"><span>safety</span><i class="bar"></i></p>
                 <h2>Safe by design</h2>
                 {{list:Safe by design}}
             </section>
 
             <section id="usage" class="wrap">
+                <p class="mark" aria-hidden="true"><span>usage</span><i class="bar"></i></p>
                 <h2>Usage</h2>
                 <div class="choose" role="tablist" aria-label="Reference">
                     <button role="tab" id="t-commands" aria-controls="p-commands" aria-selected="true">Commands</button>
@@ -198,16 +222,19 @@
             </section>
 
             <section id="requirements" class="wrap">
+                <p class="mark" aria-hidden="true"><span>requirements</span><i class="bar"></i></p>
                 <h2>Requirements</h2>
                 {{list:Requirements}}
             </section>
 
             <section id="changelog" class="wrap">
+                <p class="mark" aria-hidden="true"><span>changelog</span><i class="bar"></i></p>
                 <h2>Changelog</h2>
 {{changelog}}
             </section>
 
             <section id="feedback" class="wrap">
+                <p class="mark" aria-hidden="true"><span>feedback</span><i class="bar"></i></p>
                 <h2>Found a bug, or an app that won’t install?</h2>
                 <p class="intro">Tell us on <a href="https://github.com/fevangelou/brunton/issues">GitHub Issues</a>. A good report includes:</p>
                 {{list:Feedback & Issues}}

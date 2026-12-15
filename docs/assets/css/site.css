@@ -87,10 +87,8 @@ section.wrap + section.wrap {border-top:2px solid var(--ink);}
 
 /* --- Commands --- */
 .cmd {position:relative;margin-top:1rem;background:var(--wash);}
-.cmd pre {overflow-x:auto;padding:1.1rem 5.5rem 1.1rem 1.25rem;font:500 .9375rem/1.6 var(--mono);}
+.cmd pre {overflow-x:auto;padding:1.1rem 5.5rem 1.1rem 1.25rem;white-space:pre-wrap;overflow-wrap:anywhere;font:500 .9375rem/1.6 var(--mono);}
 .cmd code {font:inherit;}
-.get .cmd pre,
-.shell + .cmd pre {white-space:pre-wrap;overflow-wrap:anywhere;}
 .copy {position:absolute;top:.7rem;right:.7rem;background:var(--ink);color:var(--paper);padding:.2rem .7rem;font-size:.9375rem;font-weight:650;}
 .copy:hover {outline:2px solid var(--ink);outline-offset:2px;}
 .btn {display:inline-block;margin-top:1.5rem;border:2px solid var(--ink);padding:.5rem 1.25rem;background:var(--ink);color:var(--paper);font-weight:650;text-decoration:none;}
@@ -206,4 +204,56 @@ td:first-child:not(:last-child) {min-width:12rem;}
     html {scroll-behavior:auto;}
     .lockup .bar {animation:none;}
     .js .brand {transition:none;}
+}
+
+/* --- Header: the section you are in carries the bar --- */
+.site-header nav a {padding-block:.3rem;border-bottom:4px solid transparent;}
+.site-header nav a[aria-current] {border-bottom-color:var(--bar);}
+.site-header .wrap {align-items:center;}
+.try {flex:none;border:2px solid var(--ink);padding:.3rem .9rem;background:var(--ink);color:var(--paper);text-decoration:none;}
+.try:hover {background:var(--paper);color:var(--ink);}
+.github {flex:none;}
+
+/* --- Section marks: each part of the page opens like the logo --- */
+.mark {display:inline-block;margin-bottom:clamp(1.25rem, 3vw, 2.25rem);font-size:clamp(2rem, 9.5vw, 7.5rem);font-weight:900;font-stretch:125%;line-height:.9;letter-spacing:-.02em;}
+.mark .bar {height:clamp(8px, 1.1vw, 14px);margin-top:clamp(.5rem, 1.2vw, 1rem);}
+
+/* --- Hero: package managers, and the one moment the bar works --- */
+.get-title {max-width:none;margin-bottom:.6rem;font-size:1.125rem;font-weight:700;font-stretch:100%;letter-spacing:0;}
+.get .cmd + .get-title,
+.get [role=tabpanel] + .get-title {margin-top:1.75rem;}
+.managers {display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));gap:.6rem;}
+.managers a {display:flex;align-items:center;gap:.8rem;border:2px solid var(--ink);padding:.6rem .8rem;text-decoration:none;}
+.managers a:hover {background:var(--ink);color:var(--paper);}
+.managers .logo {flex:none;}
+.managers .mono {margin-left:.15rem;color:var(--soft);}
+.managers a:hover .mono {color:inherit;}
+.lockup .bar.working {position:relative;overflow:hidden;background:color-mix(in srgb, var(--bar) 28%, var(--paper));animation:none;}
+.lockup .bar.working::after {content:"";position:absolute;inset:0;width:34%;background:var(--bar);animation:work 1.2s cubic-bezier(.6, 0, .4, 1) infinite alternate;}
+@keyframes work {to {transform:translateX(194.2%);}}
+
+/* --- Faces: the screenshots are the tabs --- */
+.faces-tabs img {display:block;width:100%;height:auto;aspect-ratio:16 / 10;object-fit:cover;object-position:top left;margin-bottom:1rem;border:1px solid var(--soft);opacity:.55;transition:opacity .2s;}
+.faces-tabs button:hover img,
+.faces-tabs [aria-selected=true] img {opacity:1;}
+.faces-tabs span {font-size:clamp(2rem, 5.5vw, 4.5rem);}
+
+/* --- Install --- */
+.step {margin-block:3rem .5rem;}
+#install .choose {margin-top:1.5rem;}
+#install .step + p + .families {margin-top:1.5rem;}
+
+@media (max-width: 760px) {
+    html {scroll-padding-top:6.5rem;}
+    .site-header .wrap {flex-wrap:wrap;row-gap:.25rem;padding-block:.6rem .2rem;}
+    .site-header nav {order:3;flex-basis:100%;}
+    .site-header .github {display:none;}
+    .try {margin-left:auto;padding:.2rem .6rem;}
+    .js .brand {margin-right:0;}
+}
+@media (max-width: 420px) {
+    .managers {grid-template-columns:minmax(0, 1fr);}
+}
+@media (prefers-reduced-motion: reduce) {
+    .faces-tabs img {transition:none;}
 }

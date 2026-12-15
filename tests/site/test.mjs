@@ -29,6 +29,9 @@ for (const [width, scheme] of [[1440, 'light'], [1024, 'dark'], [768, 'light'], 
     await page.js(`document.documentElement.style.scrollBehavior = 'auto'; location.hash = '#usage'`); await sleep(500);
     await page.js(`document.querySelector('.brand').click()`); await sleep(1500);
     check('the logo goes to the top and leaves a clean address', await page.js(`scrollY === 0 && !location.href.includes('#')`));
+    await page.js(`document.querySelector('.managers a[data-select-tab=t-arch]').click()`); await sleep(1200);
+    check('a package manager button opens its family', await page.js(`!document.getElementById('p-arch').hidden && document.getElementById('p-debian').hidden`));
+    check('the menu marks the section on screen', await page.js(`document.querySelector('.site-header nav a[aria-current]')?.hash === '#install'`));
     check('logos are drawn', await page.js(`[...document.querySelectorAll('.logo')].every(l => getComputedStyle(l).maskImage.includes('.svg'))`));
     await page.js(`document.documentElement.style.scrollBehavior = 'auto'; document.querySelector('.faces-tabs').scrollIntoView()`);
     await sleep(2500);

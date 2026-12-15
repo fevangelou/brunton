@@ -15,7 +15,7 @@
 <link rel="canonical" href="https://brunton.nuevvo.com/demo/">
 <meta property="og:title" content="Try Brunton in your browser">
 <meta property="og:description" content="A simulation of Brunton's web UI, with the real app catalogs.">
-<meta property="og:image" content="https://brunton.nuevvo.com/assets/img/og-image.png?v=0064a52d">
+<meta property="og:image" content="https://brunton.nuevvo.com/assets/img/og-image.png?v=33099a8a">
 <style>
   /* The logo is the system: a heavy word, a red bar, two notes under it.
      Red belongs to bars only. Everything else is ink on paper. */
@@ -189,7 +189,7 @@
 <body>
 <aside class="demo" aria-label="About this demo"><div class="page">
   <p><strong>This is a demo.</strong> These installed apps are made up, the search is real, and nothing touches your computer.</p>
-  <span><a href="../">About Brunton</a><button class="btn" data-act="get-brunton">Get Brunton</button></span>
+  <span><a href="../">About Brunton</a><a class="btn" href="../#install">Get Brunton</a></span>
 </div></aside>
 <header class="page">
   <div class="masthead">
@@ -354,15 +354,13 @@
         catch (e) { return Response.json({ error: e.message }, { status: 400 }); }
     };
 
-    // --- installing is where the demo ends ---
+    // --- installing is where the demo ends; how to get Brunton lives on the site ---
     document.addEventListener('click', (e) => {
-        const button = e.target.closest('[data-act=install], [data-act=get-brunton]');
+        const button = e.target.closest('[data-act=install]');
         if (!button) return;
         e.stopImmediatePropagation();
-        const name = button.dataset.name, arm = /aarch64|arm64/i.test(navigator.userAgent + navigator.platform);
-        const cmd = `mkdir -p ~/.local/bin && curl -fsSL -o ~/.local/bin/brunton https://github.com/fevangelou/brunton/releases/latest/download/brunton-linux-${arm ? 'arm64' : 'amd64'} && chmod +x ~/.local/bin/brunton`;
-        sheet(name ? `Install ${name} for real` : 'Get Brunton', `<p>${name ? 'This is a demo, so nothing was installed. ' : ''}Brunton is free and takes a few seconds to set up on any Linux computer. Run this in a terminal, no root needed:</p>
-            ${command(cmd)}<p>Then start the real thing with <span class="mono">brunton gui</span>.</p>`, CLOSE + '<a class="btn solid" href="../#install">More ways to install</a>');
+        sheet(`Install ${button.dataset.name} for real`, '<p>This is a demo, so nothing was installed. Brunton is free and takes a few seconds to set up on any Linux computer, with or without root.</p>',
+            CLOSE + '<a class="btn solid" href="../#install">How to install Brunton</a>');
     }, true);
 })();
 </script>

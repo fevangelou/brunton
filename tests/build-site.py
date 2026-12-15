@@ -146,7 +146,15 @@ values = {
     "catalogs": catalogs(), "shells": shells(), "changelog": changes(), "analytics": (ROOT / "tests/site/analytics.html").read_text().rstrip("\n"),
     "google": inline(re.search(r"^(The `google` catalog has .+)$", readme, re.M)[1]),
 }
-makers = {"block": block, "table": table, "list": bullets}
+def para(start):
+    """The README paragraph containing the given words."""
+    for p in readme.split("\n\n"):
+        if start in p:
+            return '<p class="intro">' + inline(" ".join(p.split())) + "</p>"
+    sys.exit(f"no README paragraph with {start!r}")
+
+
+makers = {"block": block, "table": table, "list": bullets, "para": para}
 
 
 def fill(m):
@@ -204,7 +212,7 @@ def demo():
     swap("<body>\n", """<body>
 <aside class="demo" aria-label="About this demo"><div class="page">
   <p><strong>This is a demo.</strong> These installed apps are made up, the search is real, and nothing touches your computer.</p>
-  <span><a href="../">About Brunton</a><button class="btn" data-act="get-brunton">Get Brunton</button></span>
+  <span><a href="../">About Brunton</a><a class="btn" href="../#install">Get Brunton</a></span>
 </div></aside>
 """)
     swap("<script>\nconst token", "<script>\n" + server + "</script>\n<script>\nconst token")

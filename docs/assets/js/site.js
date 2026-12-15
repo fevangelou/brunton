@@ -13,6 +13,43 @@
         if (location.hash) history.replaceState(null, '', location.pathname + location.search);
     }));
 
+    /* ---------- The hero bar does its job once: "brunton add obsidian" ---------- */
+    const bar = document.getElementById('hero-bar'), status = document.getElementById('hero-status');
+    if (bar && !still) {
+        const tagline = status.textContent, wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        (async () => {
+            await wait(900);
+            for (const word of '$ brunton add obsidian'.split(/(?<= )/)) { status.textContent = (status.dataset.t = (status.dataset.t || '') + word); await wait(170); }
+            bar.classList.add('working');
+            await wait(2100);
+            bar.classList.remove('working');
+            status.textContent = 'installed obsidian. menu, icon, command: done.';
+            await wait(2600);
+            status.textContent = tagline;
+        })();
+    }
+
+    /* ---------- Where you are: the menu bar follows the sections ---------- */
+    const links = new Map([...document.querySelectorAll('.site-header nav a[href^="#"]')].map((a) => [a.hash.slice(1), a]));
+    const seen = new Map();
+    const mark = () => {
+        let current = null;
+        for (const [id, top] of seen) if (top <= innerHeight * 0.4 && (!current || top > seen.get(current))) current = id;
+        links.forEach((a, id) => {
+            if (id === current) {
+                // keep it visible in a scrolling menu; scrollIntoView would stop the page's own scrolling
+                const list = a.closest('ul');
+                if (!a.hasAttribute('aria-current') && list.scrollWidth > list.clientWidth) list.scrollTo({ left: a.parentElement.offsetLeft - list.offsetLeft - 16 });
+                a.setAttribute('aria-current', 'true');
+            } else a.removeAttribute('aria-current');
+        });
+    };
+    const sections = [...links.keys()].map((id) => document.getElementById(id)).filter(Boolean);
+    addEventListener('scroll', () => { sections.forEach((el) => seen.set(el.id, el.getBoundingClientRect().top)); mark(); }, { passive: true });
+
+    /* ---------- Links that also pick a tab where they lead ---------- */
+    document.querySelectorAll('[data-select-tab]').forEach((a) => a.addEventListener('click', () => document.getElementById(a.dataset.selectTab)?.click()));
+
     /* ---------- Copy buttons ---------- */
     document.querySelectorAll('.copy').forEach((b) => b.addEventListener('click', async () => {
         const pre = b.previousElementSibling;

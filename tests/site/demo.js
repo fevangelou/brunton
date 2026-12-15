@@ -99,14 +99,12 @@
         catch (e) { return Response.json({ error: e.message }, { status: 400 }); }
     };
 
-    // --- installing is where the demo ends ---
+    // --- installing is where the demo ends; how to get Brunton lives on the site ---
     document.addEventListener('click', (e) => {
-        const button = e.target.closest('[data-act=install], [data-act=get-brunton]');
+        const button = e.target.closest('[data-act=install]');
         if (!button) return;
         e.stopImmediatePropagation();
-        const name = button.dataset.name, arm = /aarch64|arm64/i.test(navigator.userAgent + navigator.platform);
-        const cmd = `mkdir -p ~/.local/bin && curl -fsSL -o ~/.local/bin/brunton https://github.com/fevangelou/brunton/releases/latest/download/brunton-linux-${arm ? 'arm64' : 'amd64'} && chmod +x ~/.local/bin/brunton`;
-        sheet(name ? `Install ${name} for real` : 'Get Brunton', `<p>${name ? 'This is a demo, so nothing was installed. ' : ''}Brunton is free and takes a few seconds to set up on any Linux computer. Run this in a terminal, no root needed:</p>
-            ${command(cmd)}<p>Then start the real thing with <span class="mono">brunton gui</span>.</p>`, CLOSE + '<a class="btn solid" href="../#install">More ways to install</a>');
+        sheet(`Install ${button.dataset.name} for real`, '<p>This is a demo, so nothing was installed. Brunton is free and takes a few seconds to set up on any Linux computer, with or without root.</p>',
+            CLOSE + '<a class="btn solid" href="../#install">How to install Brunton</a>');
     }, true);
 })();
