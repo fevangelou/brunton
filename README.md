@@ -426,11 +426,11 @@ A good bug report includes:
 
 ## Honorable Mentions
 
-Brunton builds on the first two; the third is a fellow tool with its own approach, well worth a look:
+Brunton would not exist without these projects, and builds on all three:
 
 - [AppImage](https://appimage.org): the format itself, started by Simon Peter. One file, any distribution.
+- [AppImageHub](https://appimage.github.io): the AppImage project's own catalog of apps, submitted by their developers. Its feed is Brunton's `official` catalog.
 - [AM](https://github.com/ivan-hc/AM): a package manager for AppImages and portable apps by Ivan Alessandro Sala. Its database is Brunton's `am` catalog.
-- [Soar](https://github.com/pkgforge/soar): a fast, distribution-independent package manager by pkgforge, for static binaries, AppImages and more from pkgforge's own repositories.
 
 ---
 
