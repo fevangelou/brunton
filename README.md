@@ -29,7 +29,7 @@ AppImage is a brilliant format: one file that runs on almost any Linux distribut
 
 This matters more every month. A new wave of apps, many of them AI tools, ships for Linux as an AppImage or an archive because it is the only download that reaches every distribution. Some offer nothing else; others add a `.deb` or `.rpm` for a few distributions and leave everyone else with the AppImage or the archive. Devin Desktop's own documentation warns that its tarball "does not update itself". On those distributions, Brunton turns that download into an app you can find, update and remove, just like one from your package manager.
 
-Installed and updated with Brunton while building it: ArtCraft, Android Studio, Antigravity, bb, Cursor, Devin Desktop, LM Studio, Obsidian, Paradev, RSCode and T3 Code.
+Installed and updated with Brunton while building it: ArtCraft, Android Studio, Antigravity, bb, Cursor, Devin Desktop, Kiro, LM Studio, Obsidian, Paradev, RSCode, T3 Code, Unsloth, Viber and Z Code.
 
 **Brunton** solves this with:
 - **Real desktop integration:** menu entry, icons in every size the app ships, link and file type handlers, and a command in `~/.local/bin`.

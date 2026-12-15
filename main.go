@@ -25,6 +25,7 @@ import (
 	"fmt"
 	"io"
 	"mime"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -927,6 +928,22 @@ var (
 	githubFeedRe = regexp.MustCompile(`https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/releases[A-Za-z0-9_./-]*`)
 )
 
+// publicHTTPS reports whether raw is an https address on a public host.
+func publicHTTPS(raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != "https" || u.Hostname() == "" {
+		return false
+	}
+	host := strings.ToLower(u.Hostname())
+	if host == "localhost" || strings.HasSuffix(host, ".localhost") || strings.HasSuffix(host, ".local") {
+		return false
+	}
+	if ip := net.ParseIP(host); ip != nil && (ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsUnspecified()) {
+		return false
+	}
+	return true
+}
+
 func parseAppUpdateYML(data []byte) updateInfo {
 	ui := updateInfo{Method: "self", Mechanism: "electron-updater"}
 	for _, line := range strings.Split(string(data), "\n") {
@@ -952,6 +969,10 @@ func parseAppUpdateYML(data []byte) updateInfo {
 		case "url":
 			ui.FeedURL = val
 		}
+	}
+	// a feed the app cannot reach (a developer's machine, plain http) is no updater
+	if ui.FeedURL != "" && !publicHTTPS(ui.FeedURL) {
+		return updateInfo{Method: "manual"}
 	}
 	if ui.Provider == "github" && ui.Owner != "" && ui.Repo != "" && ui.FeedURL == "" &&
 		(ui.Channel == "" || ui.Channel == "latest") {
@@ -3426,6 +3447,9 @@ func cmdInstall(appimage string, force bool, sourceURL, catalog, catalogID, vers
 	if ver == "" {
 		ver = versionHint
 	}
+	if ver == "" && sourceURL != "" {
+		ver = versionFromURL(sourceURL) // e.g. a GitHub release tag
+	}
 	desktopStem := stem
 	if desktopSrc != "" {
 		desktopStem = strings.TrimSuffix(filepath.Base(desktopSrc), ".desktop")
@@ -4011,6 +4035,31 @@ func resolveLatestSource(m *metadata) (latestSource, error) {
 	return latestSource{}, failed
 }
 
+func vscodeMetadata(address string) (latestSource, error) {
+	data, err := fetchURLBytes(address)
+	if err != nil {
+		return latestSource{}, err
+	}
+	var v struct {
+		Current  string `json:"currentRelease"`
+		Releases []struct {
+			Version  string `json:"version"`
+			UpdateTo struct {
+				URL string `json:"url"`
+			} `json:"updateTo"`
+		} `json:"releases"`
+	}
+	if json.Unmarshal(data, &v) != nil {
+		return latestSource{}, fmt.Errorf("malformed update metadata")
+	}
+	for _, r := range v.Releases {
+		if (v.Current == "" || r.Version == v.Current) && strings.HasPrefix(r.UpdateTo.URL, "https://") && hasAppExt(r.UpdateTo.URL) {
+			return latestSource{url: r.UpdateTo.URL, how: "the app's update service"}, nil
+		}
+	}
+	return latestSource{}, fmt.Errorf("the update metadata names no Linux download")
+}
+
 // installedKind is the file suffix of an installed download.
 func installedKind(source string) string {
 	name := strings.ToLower(filepath.Base(source))
@@ -4044,6 +4093,12 @@ func removeOtherFormat(appDir string, old *metadata, nowKind, nowFile string) {
 func vscodeLatest(feed string) (latestSource, error) {
 	data, err := fetchURLBytes(feed)
 	if err != nil {
+		// Kiro and others publish <updateUrl>/<quality>/metadata-linux-<arch>-<quality>.json
+		if m := regexp.MustCompile(`^(.+)/api/update/(linux-[a-z0-9]+)/([a-z]+)/latest$`).FindStringSubmatch(feed); m != nil {
+			if src, merr := vscodeMetadata(fmt.Sprintf("%s/%s/metadata-%s-%s.json", m[1], m[3], m[2], m[3])); merr == nil {
+				return src, nil
+			}
+		}
 		return latestSource{}, fmt.Errorf("the app's update service did not answer: %v", err)
 	}
 	var v struct {
@@ -4081,7 +4136,7 @@ func updateOne(a installedApp) string {
 	}
 	// the publisher's checksum says whether anything changed: skip the download
 	if src.sha256 != "" && strings.EqualFold(src.sha256, m.SHA256) {
-		info("%s %s is up to date (checked via %s).", m.Name, m.Version, src.how)
+		info("%s is up to date (checked via %s).", strings.TrimSpace(m.Name+" "+m.Version), src.how)
 		return "current"
 	}
 	if src.url != "" {

@@ -153,3 +153,35 @@ func TestSwitchingFormatRemovesTheOldCopy(t *testing.T) {
 		t.Error("removed the new archive's folder")
 	}
 }
+
+// Kiro answers the standard address with 403 and publishes a metadata file.
+func TestKiroStyleUpdateMetadata(t *testing.T) {
+	const kiro = "https://kiro.test/api/update/linux-x64/stable/latest"
+	meta := `{"currentRelease":"1.7.25","releases":[
+		{"version":"1.7.25","updateTo":{"url":"https://kiro.test/releases/stable/linux-x64/signed/1.7.25/tar/certificate.pem"}},
+		{"version":"1.7.25","updateTo":{"url":"https://kiro.test/releases/stable/linux-x64/signed/1.7.25/tar/kiro-ide-1.7.25-stable-linux-x64.tar.gz"}}]}`
+	updateServer(t, map[string]string{"https://kiro.test/stable/metadata-linux-x64-stable.json": meta}, new(int))
+	src, err := resolveLatestSource(&metadata{Name: "Kiro", Update: &updateInfo{Method: "manual", Provider: "vscode", FeedURL: kiro}})
+	if err != nil || !strings.HasSuffix(src.url, "/kiro-ide-1.7.25-stable-linux-x64.tar.gz") {
+		t.Errorf("got %+v, %v", src, err)
+	}
+}
+
+// Z Code ships an app-update.yml that points at its developers' own machine.
+func TestUpdateFeedsThatCannotWorkAreIgnored(t *testing.T) {
+	for _, yml := range []string{"provider: generic\nurl: http://localhost:8081\n", "provider: generic\nurl: https://127.0.0.1/x\n",
+		"provider: generic\nurl: http://updates.example.org/\n", "provider: generic\nurl: https://10.0.0.5/feed\n"} {
+		if u := parseAppUpdateYML([]byte(yml)); u.Method == "self" || u.FeedURL != "" {
+			t.Errorf("%q gave %+v", yml, u)
+		}
+	}
+	if u := parseAppUpdateYML([]byte("provider: generic\nurl: https://cdn.example.org/app\n")); u.Method != "self" {
+		t.Errorf("a real feed lost: %+v", u)
+	}
+}
+
+func TestVersionFromTheReleaseLink(t *testing.T) {
+	if v := versionFromURL("https://github.com/unslothai/unsloth/releases/download/v0.1.934-beta/Unsloth-Desktop-Linux.AppImage"); v != "0.1.934" {
+		t.Errorf("version = %q", v)
+	}
+}
