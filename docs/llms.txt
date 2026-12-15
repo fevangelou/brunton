@@ -26,7 +26,7 @@ AppImage is a brilliant format: one file that runs on almost any Linux distribut
 
 This matters more every month. A new wave of apps, many of them AI tools, ships for Linux as an AppImage or an archive because it is the only download that reaches every distribution. Some offer nothing else; others add a `.deb` or `.rpm` for a few distributions and leave everyone else with the AppImage or the archive. Devin Desktop's own documentation warns that its tarball "does not update itself". On those distributions, Brunton turns that download into an app you can find, update and remove, just like one from your package manager.
 
-Installed and updated with Brunton while building it: ArtCraft, Android Studio, Antigravity, bb, Cursor, Devin Desktop, Kiro, LM Studio, Obsidian, Paradev, RSCode, T3 Code, Unsloth, Viber and Z Code.
+Installed and updated with Brunton while building it: ArtCraft, Android Studio, Antigravity, bb, Beeper, Cursor, DataGrip, Devin Desktop, JetBrains Toolbox, Kiro, LM Studio, Obsidian, Paradev, RSCode, T3 Code, Unsloth, Viber and Z Code.
 
 **Brunton** solves this with:
 - **Real desktop integration:** menu entry, icons in every size the app ships, link and file type handlers, and a command in `~/.local/bin`.
@@ -180,11 +180,15 @@ Anything else, like a `.deb`, an `.rpm`, a Flatpak, a Windows program or a link 
 | :--- | :--- | :--- |
 | `official` | ~4,900 | [appimage.github.io](https://appimage.github.io): AppImages from their own developers, checked automatically |
 | `google` | 10 | Built into Brunton: Google's portable Linux downloads, always resolved to the latest version |
+| `jetbrains` | 12 | Built into Brunton: JetBrains' IDEs and Toolbox App, from JetBrains' own release data, with checksums |
+| `brunton` | 2 | Built into Brunton: popular apps fetched straight from their makers, starting with Viber and Beeper |
 | `am` | ~10,500 | [AM](https://github.com/ivan-hc/AM), the community database behind [Portable Linux Apps](https://portable-linux-apps.github.io). Builds may be unofficial, and are labeled as such |
 
 The `google` catalog has Antigravity, Antigravity IDE, Android Studio, Chrome for Testing, Chromium, Flutter, the Dart SDK, Android platform tools (`adb`, `fastboot`), Android command-line tools and the Google Cloud SDK.
 
-When the same name is in several catalogs, choose one with `am:android-studio` or `--source=google`. Before installing by name, Brunton shows the app's details and the exact download link, and asks first.
+The `jetbrains` catalog has IntelliJ IDEA, PyCharm, WebStorm, GoLand, Rider, CLion, PhpStorm, RubyMine, DataGrip, RustRover, DataSpell and the JetBrains Toolbox App.
+
+When the same name is in several catalogs, the built-in ones win, since they come straight from the vendor. Choose another with `am:pycharm` or `--source=official`. Before installing by name, Brunton shows the app's details and the exact download link, and asks first.
 
 ### Safe by design
 - Downloads are fingerprinted with SHA-256, so identical files are never reinstalled by accident.
@@ -256,7 +260,7 @@ The [CLI guide](CLI-GUIDE.md) covers every command in detail.
 | :--- | :--- |
 | `--yes` | Don't ask before installing by name |
 | `--force` | Reinstall even if the same file is already installed |
-| `--source <catalog>` | Use one catalog: `official`, `google` or `am` |
+| `--source <catalog>` | Use one catalog: `official`, `google`, `jetbrains`, `brunton` or `am` |
 | `--refresh` | Refresh the catalogs before searching |
 | `--check` | With `self-update`: only check for a new version |
 | `--port <number>` | Port for `gui` and `service install` (default: `9999`) |

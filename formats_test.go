@@ -185,3 +185,29 @@ func TestFindsTheSystemsAppStore(t *testing.T) {
 		t.Errorf("store = %+v", s)
 	}
 }
+
+// Beeper's AppImage has no "AI\x02" marker; what follows the ELF runtime
+// (a squashfs or DwarFS image) still gives it away.
+func TestAppImagesWithoutTheMarker(t *testing.T) {
+	elf := func(payload string) string {
+		h := make([]byte, 128)
+		copy(h, "\x7fELF\x02\x01\x01")
+		h[0x28] = 64             // section headers start at 64
+		h[0x3a], h[0x3c] = 64, 1 // one header of 64 bytes: the ELF ends at 128
+		return string(h) + payload + strings.Repeat("x", 64)
+	}
+	for name, tc := range map[string]struct {
+		content string
+		want    int
+	}{
+		"squashfs after the runtime": {elf("hsqs"), 2},
+		"DwarFS after the runtime":   {elf("DWARFS"), 2},
+		"a plain program":            {elf("\x00\x00\x00\x00"), 0},
+	} {
+		p := filepath.Join(t.TempDir(), "App.AppImage")
+		os.WriteFile(p, []byte(tc.content), 0o755)
+		if got := appimageType(p); got != tc.want {
+			t.Errorf("%s: type %d, want %d", name, got, tc.want)
+		}
+	}
+}

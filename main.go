@@ -249,6 +249,21 @@ func appimageType(path string) int {
 	if bytes.Equal(head[:4], []byte{0x7f, 'E', 'L', 'F'}) && bytes.Equal(head[8:11], []byte{'A', 'I', 2}) {
 		return 2
 	}
+	// Some builders leave out the marker (Beeper's AppImage): a 64-bit ELF
+	// runtime followed directly by a squashfs or DwarFS image is one too.
+	if bytes.Equal(head[:5], []byte{0x7f, 'E', 'L', 'F', 2}) && head[5] == 1 {
+		elfHead := make([]byte, 64)
+		if _, err := f.ReadAt(elfHead, 0); err == nil {
+			end := int64(binary.LittleEndian.Uint64(elfHead[0x28:])) +
+				int64(binary.LittleEndian.Uint16(elfHead[0x3a:]))*int64(binary.LittleEndian.Uint16(elfHead[0x3c:]))
+			magic := make([]byte, 6)
+			if end > 0 {
+				if _, err := f.ReadAt(magic, end); err == nil && (string(magic[:4]) == "hsqs" || string(magic) == "DWARFS") {
+					return 2
+				}
+			}
+		}
+	}
 	if _, err := f.Seek(0x8001, io.SeekStart); err == nil {
 		magic := make([]byte, 5)
 		if _, err := io.ReadFull(f, magic); err == nil && string(magic) == "CD001" {
@@ -1602,8 +1617,10 @@ func loadAMCatalog(refresh bool) []catalogApp {
 }
 
 // ---------------------------------------------------------------------------
-// built-in "google" catalog: curated Google products shipped as portable
-// Linux archives. Every entry has a verified "latest" resolution mechanism.
+// built-in catalogs: "google" (Google products shipped as portable Linux
+// archives), "jetbrains" (its IDEs and Toolbox App) and "brunton" (curated
+// apps resolved straight from their vendors). Every entry has a verified
+// "latest" resolution mechanism.
 // ---------------------------------------------------------------------------
 
 func googlePageAsset(page, pattern string) (string, error) {
@@ -1745,59 +1762,146 @@ func resolveDart() (string, string, error) {
 	return fmt.Sprintf("https://storage.googleapis.com/dart-archive/channels/stable/release/latest/zip/dartsdk-linux-%s-release.zip", arch), v.Version, nil
 }
 
-type googleEntry struct {
+// builtinRelease is what a built-in entry resolves to.
+type builtinRelease struct {
+	url, version, sha256 string
+}
+
+type builtinEntry struct {
+	hub     string
 	name    string
 	title   string // GUI apps: name shown in menus and lists
 	desc    string
 	cli     bool     // CLI/SDK: install files + bin symlinks, no desktop entry
 	bins    []string // CLI: executables to link into ~/.local/bin
 	archs   []string // supported runtime.GOARCH values; nil = all
-	resolve func() (url, version string, err error)
+	resolve func() (builtinRelease, error)
 }
 
-func pageResolver(page, pattern string) func() (string, string, error) {
-	return func() (string, string, error) {
+// plain adapts resolvers that know a URL and a version.
+func plain(f func() (string, string, error)) func() (builtinRelease, error) {
+	return func() (builtinRelease, error) {
+		u, v, err := f()
+		return builtinRelease{url: u, version: v}, err
+	}
+}
+
+func pageResolver(page, pattern string) func() (builtinRelease, error) {
+	return plain(func() (string, string, error) {
 		u, err := googlePageAsset(page, pattern)
 		return u, versionFromURL(u), err
-	}
+	})
 }
 
-func fixedResolver(url string) func() (string, string, error) {
-	return func() (string, string, error) { return url, "latest", nil }
+func fixedResolver(url string) func() (builtinRelease, error) {
+	return func() (builtinRelease, error) { return builtinRelease{url: url, version: "latest"}, nil }
 }
 
-func antigravityResolver(base string) func() (string, string, error) {
-	return func() (string, string, error) {
+func antigravityResolver(base string) func() (builtinRelease, error) {
+	return plain(func() (string, string, error) {
 		u, err := antigravityURL(base)
 		return u, versionFromURL(u), err
+	})
+}
+
+// jetbrainsResolver asks JetBrains' data service for the latest release of a
+// product code (GO = GoLand, …), with the SHA-256 it publishes.
+func jetbrainsResolver(code string) func() (builtinRelease, error) {
+	return func() (builtinRelease, error) {
+		data, err := fetchURLBytes("https://data.services.jetbrains.com/products/releases?code=" + code + "&latest=true&type=release")
+		if err != nil {
+			return builtinRelease{}, err
+		}
+		var d map[string][]struct {
+			Version   string `json:"version"`
+			Downloads map[string]struct {
+				Link     string `json:"link"`
+				Checksum string `json:"checksumLink"`
+			} `json:"downloads"`
+		}
+		if json.Unmarshal(data, &d) != nil || len(d[code]) == 0 {
+			return builtinRelease{}, fmt.Errorf("JetBrains did not list a release of %s", code)
+		}
+		key := map[string]string{"amd64": "linux", "arm64": "linuxARM64"}[runtime.GOARCH]
+		rel := d[code][0]
+		dl, ok := rel.Downloads[key]
+		if !ok || !strings.HasPrefix(dl.Link, "https://") {
+			return builtinRelease{}, fmt.Errorf("JetBrains has no %s download of %s %s", runtime.GOARCH, code, rel.Version)
+		}
+		out := builtinRelease{url: dl.Link, version: rel.Version}
+		if strings.HasPrefix(dl.Checksum, "https://") {
+			if sum, err := fetchURLBytes(dl.Checksum); err == nil {
+				if f := strings.Fields(string(sum)); len(f) > 0 && regexp.MustCompile(`^[0-9a-fA-F]+$`).MatchString(f[0]) {
+					out.sha256 = strings.ToLower(f[0])
+				}
+			}
+		}
+		return out, nil
 	}
 }
 
-var googleEntries = []googleEntry{
-	{name: "antigravity", title: "Antigravity", desc: "Google Antigravity — agentic desktop app for launching, guiding and monitoring AI agents", resolve: antigravityResolver("Antigravity.tar.gz")},
-	{name: "antigravity-ide", title: "Antigravity IDE", desc: "Google Antigravity IDE — standalone AI-first code editor with integrated agent panels", resolve: antigravityResolver("Antigravity IDE.tar.gz")},
-	{name: "android-studio", title: "Android Studio", desc: "Android Studio — the official IDE for Android app development, with Gemini", archs: []string{"amd64"}, resolve: pageResolver("https://developer.android.com/studio", `https://[^"]*linux[^"]*\.tar\.gz`)},
-	{name: "chrome-for-testing", title: "Chrome for Testing", desc: "Chrome for Testing — stable-channel Chrome build for automated testing (portable zip)", resolve: resolveChromeForTesting},
-	{name: "chromium", title: "Chromium", desc: "Chromium — continuous snapshot builds of the open-source browser behind Chrome", archs: []string{"amd64"}, resolve: resolveChromiumSnapshot},
-	{name: "flutter", desc: "Flutter SDK — Google's UI toolkit for building natively compiled multi-platform apps", cli: true, bins: []string{"flutter", "dart"}, archs: []string{"amd64", "arm64"}, resolve: resolveFlutter},
-	{name: "dart-sdk", desc: "Dart SDK — the Dart language compiler and tooling (stable channel)", cli: true, bins: []string{"dart"}, archs: []string{"amd64", "arm64"}, resolve: resolveDart},
-	{name: "android-platform-tools", desc: "Android SDK Platform-Tools — adb and fastboot", cli: true, bins: []string{"adb", "fastboot"}, archs: []string{"amd64"}, resolve: fixedResolver("https://dl.google.com/android/repository/platform-tools-latest-linux.zip")},
-	{name: "android-cmdline-tools", desc: "Android SDK Command-line Tools — sdkmanager and avdmanager", cli: true, bins: []string{"sdkmanager", "avdmanager"}, resolve: fixedResolver("https://dl.google.com/android/repository/commandlinetools-linux_latest.zip")},
-	{name: "google-cloud-sdk", desc: "Google Cloud SDK — gcloud, gsutil and bq command-line tools", cli: true, bins: []string{"gcloud", "gsutil", "bq"}, resolve: fixedResolver("https://dl.google.com/dl/cloudsdk/channels/rapid/google-cloud-sdk.tar.gz")},
+// beeperLink follows Beeper's download link to the versioned file.
+var beeperLink = func() (string, error) {
+	resp, err := http.Head("https://api.beeper.com/desktop/download/linux/" + map[string]string{"amd64": "x64", "arm64": "arm64"}[runtime.GOARCH] + "/stable/com.automattic.beeper.desktop")
+	if err != nil {
+		return "", err
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("Beeper's download link answered %s", resp.Status)
+	}
+	return resp.Request.URL.String(), nil
 }
 
-func googleEntryByName(name string) *googleEntry {
-	for i := range googleEntries {
-		if strings.EqualFold(googleEntries[i].name, name) {
-			return &googleEntries[i]
+func resolveBeeper() (builtinRelease, error) {
+	u, err := beeperLink()
+	return builtinRelease{url: u, version: versionFromURL(u)}, err
+}
+
+var builtinEntries = []builtinEntry{
+	{hub: "google", name: "antigravity", title: "Antigravity", desc: "Google Antigravity — agentic desktop app for launching, guiding and monitoring AI agents", resolve: antigravityResolver("Antigravity.tar.gz")},
+	{hub: "google", name: "antigravity-ide", title: "Antigravity IDE", desc: "Google Antigravity IDE — standalone AI-first code editor with integrated agent panels", resolve: antigravityResolver("Antigravity IDE.tar.gz")},
+	{hub: "google", name: "android-studio", title: "Android Studio", desc: "Android Studio — the official IDE for Android app development, with Gemini", archs: []string{"amd64"}, resolve: pageResolver("https://developer.android.com/studio", `https://[^"]*linux[^"]*\.tar\.gz`)},
+	{hub: "google", name: "chrome-for-testing", title: "Chrome for Testing", desc: "Chrome for Testing — stable-channel Chrome build for automated testing (portable zip)", resolve: plain(resolveChromeForTesting)},
+	{hub: "google", name: "chromium", title: "Chromium", desc: "Chromium — continuous snapshot builds of the open-source browser behind Chrome", archs: []string{"amd64"}, resolve: plain(resolveChromiumSnapshot)},
+	{hub: "google", name: "flutter", desc: "Flutter SDK — Google's UI toolkit for building natively compiled multi-platform apps", cli: true, bins: []string{"flutter", "dart"}, archs: []string{"amd64", "arm64"}, resolve: plain(resolveFlutter)},
+	{hub: "google", name: "dart-sdk", desc: "Dart SDK — the Dart language compiler and tooling (stable channel)", cli: true, bins: []string{"dart"}, archs: []string{"amd64", "arm64"}, resolve: plain(resolveDart)},
+	{hub: "google", name: "android-platform-tools", desc: "Android SDK Platform-Tools — adb and fastboot", cli: true, bins: []string{"adb", "fastboot"}, archs: []string{"amd64"}, resolve: fixedResolver("https://dl.google.com/android/repository/platform-tools-latest-linux.zip")},
+	{hub: "google", name: "android-cmdline-tools", desc: "Android SDK Command-line Tools — sdkmanager and avdmanager", cli: true, bins: []string{"sdkmanager", "avdmanager"}, resolve: fixedResolver("https://dl.google.com/android/repository/commandlinetools-linux_latest.zip")},
+	{hub: "google", name: "google-cloud-sdk", desc: "Google Cloud SDK — gcloud, gsutil and bq command-line tools", cli: true, bins: []string{"gcloud", "gsutil", "bq"}, resolve: fixedResolver("https://dl.google.com/dl/cloudsdk/channels/rapid/google-cloud-sdk.tar.gz")},
+
+	{hub: "jetbrains", name: "intellij-idea", title: "IntelliJ IDEA", desc: "JetBrains IntelliJ IDEA — the IDE for Java and Kotlin", resolve: jetbrainsResolver("IIU")},
+	{hub: "jetbrains", name: "pycharm", title: "PyCharm", desc: "JetBrains PyCharm — the Python IDE", resolve: jetbrainsResolver("PCP")},
+	{hub: "jetbrains", name: "webstorm", title: "WebStorm", desc: "JetBrains WebStorm — the JavaScript and TypeScript IDE", resolve: jetbrainsResolver("WS")},
+	{hub: "jetbrains", name: "goland", title: "GoLand", desc: "JetBrains GoLand — the Go IDE", resolve: jetbrainsResolver("GO")},
+	{hub: "jetbrains", name: "rider", title: "Rider", desc: "JetBrains Rider — the .NET and game development IDE", resolve: jetbrainsResolver("RD")},
+	{hub: "jetbrains", name: "clion", title: "CLion", desc: "JetBrains CLion — the C and C++ IDE", resolve: jetbrainsResolver("CL")},
+	{hub: "jetbrains", name: "phpstorm", title: "PhpStorm", desc: "JetBrains PhpStorm — the PHP IDE", resolve: jetbrainsResolver("PS")},
+	{hub: "jetbrains", name: "rubymine", title: "RubyMine", desc: "JetBrains RubyMine — the Ruby and Rails IDE", resolve: jetbrainsResolver("RM")},
+	{hub: "jetbrains", name: "datagrip", title: "DataGrip", desc: "JetBrains DataGrip — the IDE for databases and SQL", resolve: jetbrainsResolver("DG")},
+	{hub: "jetbrains", name: "rustrover", title: "RustRover", desc: "JetBrains RustRover — the Rust IDE", resolve: jetbrainsResolver("RR")},
+	{hub: "jetbrains", name: "dataspell", title: "DataSpell", desc: "JetBrains DataSpell — the IDE for data analysis", resolve: jetbrainsResolver("DS")},
+	{hub: "jetbrains", name: "jetbrains-toolbox", title: "JetBrains Toolbox", desc: "JetBrains Toolbox App — installs, updates and opens JetBrains IDEs", resolve: jetbrainsResolver("TBA")},
+
+	{hub: "brunton", name: "viber", title: "Viber", desc: "Viber — calls and messages, from Rakuten Viber's own download", archs: []string{"amd64"}, resolve: fixedResolver("https://download.cdn.viber.com/desktop/Linux/viber.AppImage")},
+	{hub: "brunton", name: "beeper", title: "Beeper", desc: "Beeper by Automattic — all your chats in one app", archs: []string{"amd64", "arm64"}, resolve: resolveBeeper},
+}
+
+// builtinIn finds an entry by hub ("" = any) and name.
+func builtinIn(hub, name string) *builtinEntry {
+	for i := range builtinEntries {
+		if (hub == "" || builtinEntries[i].hub == hub) && strings.EqualFold(builtinEntries[i].name, name) {
+			return &builtinEntries[i]
 		}
 	}
 	return nil
 }
 
-func loadGoogleCatalog() []catalogApp {
+func isBuiltinHub(h string) bool { return h == "google" || h == "jetbrains" || h == "brunton" }
+
+func loadBuiltinCatalogs() []catalogApp {
 	var out []catalogApp
-	for _, e := range googleEntries {
+	for _, e := range builtinEntries {
 		if e.archs != nil {
 			ok := false
 			for _, a := range e.archs {
@@ -1813,7 +1917,7 @@ func loadGoogleCatalog() []catalogApp {
 		out = append(out, catalogApp{
 			Name:        e.name,
 			Description: e.desc,
-			Catalog:     "google",
+			Catalog:     e.hub,
 			CLI:         e.cli,
 			Bins:        e.bins,
 		})
@@ -1821,22 +1925,34 @@ func loadGoogleCatalog() []catalogApp {
 	return out
 }
 
-func resolveGoogle(name string) (string, string, error) {
-	e := googleEntryByName(name)
+func resolveBuiltin(hub, name string) (builtinRelease, error) {
+	e := builtinIn(hub, name)
 	if e == nil {
-		return "", "", fmt.Errorf("unknown google catalog entry %q", name)
+		return builtinRelease{}, fmt.Errorf("unknown %s catalog entry %q", hub, name)
 	}
 	return e.resolve()
 }
 
 func loadCatalogs(refresh bool) []catalogApp {
 	apps := append(loadOfficialCatalog(refresh), loadAMCatalog(refresh)...)
-	return append(apps, loadGoogleCatalog()...)
+	return append(apps, loadBuiltinCatalogs()...)
 }
 
+// hubs, in order of preference when the same name is in several: the curated
+// ones go straight to the vendor, so they win over the feeds.
+var hubs = []string{"brunton", "jetbrains", "official", "google", "am"}
+
 func isValidHub(h string) bool {
-	return h == "official" || h == "google" || h == "am"
+	for _, x := range hubs {
+		if x == h {
+			return true
+		}
+	}
+	return false
 }
+
+// hubList is the hubs in the order people meet them, for messages.
+const hubList = "official, google, jetbrains, brunton, am"
 
 // splitHubName splits "hub:name"; ok is false when a colon prefix is present
 // but not a known hub.
@@ -1852,9 +1968,12 @@ func splitHubName(name string) (hub, base string, ok bool) {
 }
 
 // findCatalogAppIn matches by exact name (case-insensitive), within hub if one
-// is given; preference otherwise: official > google > am.
+// is given; preference otherwise follows hubs.
 func findCatalogAppIn(apps []catalogApp, name, hub string) (catalogApp, bool) {
-	rank := map[string]int{"official": 3, "google": 2, "am": 1}
+	rank := map[string]int{}
+	for i, h := range hubs {
+		rank[h] = len(hubs) - i
+	}
 	best := -1
 	var found *catalogApp
 	for i := range apps {
@@ -1950,7 +2069,7 @@ func cmdSearch(query string, refresh bool, hub string) {
 		info("%-28s %-9s %s", truncate(m.app.Name, 28), m.app.Catalog, truncate(m.app.Description, 60))
 	}
 	info("\n%d match(es). Details: brunton info <name> · Install: brunton add <name>", len(matches))
-	info("official = appimage.github.io (tested) · google = built-in curated Google products · am = AM community database (may be unofficial)")
+	info("official = appimage.github.io (tested) · google, jetbrains, brunton = built into Brunton, straight from the vendor · am = AM community database (may be unofficial)")
 }
 
 // --- release resolution ---
@@ -2083,12 +2202,12 @@ var (
 )
 
 func resolveCatalogApp(a catalogApp) (*catalogRelease, error) {
-	if a.Catalog == "google" {
-		u, ver, err := resolveGoogle(a.Name)
+	if isBuiltinHub(a.Catalog) {
+		rel, err := resolveBuiltin(a.Catalog, a.Name)
 		if err != nil {
 			return nil, err
 		}
-		return &catalogRelease{Version: ver, Assets: []catalogAsset{{Name: filepath.Base(u), URL: u}}}, nil
+		return &catalogRelease{Version: rel.version, Assets: []catalogAsset{{Name: filepath.Base(rel.url), URL: rel.url, SHA256: rel.sha256}}}, nil
 	}
 	repo := a.GitHub
 	if repo == "" && a.Catalog == "am" {
@@ -2193,7 +2312,7 @@ func stdinIsTTY() bool {
 func cmdInstallCatalog(name string, force, yes bool, hub string) {
 	prefixHub, base, ok := splitHubName(name)
 	if !ok {
-		die("unknown hub in '%s' (valid hubs: official, google, am)", name)
+		die("unknown hub in '%s' (valid hubs: %s)", name, hubList)
 	}
 	if hub != "" && prefixHub != "" && hub != prefixHub {
 		die("conflicting hubs: '%s' prefix vs --source=%s", name, hub)
@@ -3216,8 +3335,8 @@ func cmdInstallDispatch(path string, force bool, sourceURL, catalog, catalogID, 
 		cmdInstall(path, force, sourceURL, catalog, catalogID, versionHint)
 		return
 	}
-	if catalog == "google" {
-		if e := googleEntryByName(catalogID); e != nil && e.cli {
+	if isBuiltinHub(catalog) {
+		if e := builtinIn(catalog, catalogID); e != nil && e.cli {
 			cmdInstallCLI(path, force, sourceURL, catalog, catalogID, versionHint, e.bins)
 			return
 		} else if e != nil {
@@ -3668,7 +3787,7 @@ func cmdList() {
 func cmdInfo(name string, hub string) {
 	prefixHub, base, ok := splitHubName(name)
 	if !ok {
-		die("unknown hub in '%s' (valid hubs: official, google, am)", name)
+		die("unknown hub in '%s' (valid hubs: %s)", name, hubList)
 	}
 	if hub != "" && prefixHub != "" && hub != prefixHub {
 		die("conflicting hubs: '%s' prefix vs --source=%s", name, hub)
@@ -4231,10 +4350,16 @@ func cmdRefresh() {
 	am := loadAMCatalog(true)
 	info("  official : %d apps (appimage.github.io feed.json)", len(off))
 	info("  am       : %d AppImages (ivan-hc/AM)", len(am))
-	info("  google   : %d entries (built-in — always current)", len(loadGoogleCatalog()))
+	builtin := map[string]int{}
+	for _, a := range loadBuiltinCatalogs() {
+		builtin[a.Catalog]++
+	}
+	for _, h := range []string{"google", "jetbrains", "brunton"} {
+		info("  %-9s: %d entries (built-in, always current)", h, builtin[h])
+	}
 	info("Cache location: %s", cacheDir())
 	if jsonMode {
-		jsonResult = map[string]int{"official": len(off), "am": len(am), "google": len(loadGoogleCatalog())}
+		jsonResult = map[string]int{"official": len(off), "am": len(am), "google": builtin["google"], "jetbrains": builtin["jetbrains"], "brunton": builtin["brunton"]}
 	}
 }
 
@@ -4300,7 +4425,7 @@ func usage() {
 	rows := [][3]string{
 		{"brunton <file.AppImage>", "install a local file (shortcut for add)", ""},
 		{"brunton add <file|URL|[hub:]name>", "install from a file, URL, or catalog name", "install"},
-		{"brunton search <query>", "search app catalogs (official + google + am)", ""},
+		{"brunton search <query>", "search the app catalogs (" + hubList + ")", ""},
 		{"brunton ls", "list installed apps and how they update", "list"},
 		{"brunton info <app>", "details: installed app, or catalog entry + source", "show"},
 		{"brunton rm <app>", "uninstall an app (keeps user settings)", "remove, del, delete, uninstall"},
@@ -4346,14 +4471,14 @@ func usage() {
 	b.WriteString(pad("--force") + "reinstall even if the identical file is installed\n")
 	b.WriteString(pad("--yes") + "skip the confirmation when installing by catalog name\n")
 	b.WriteString(pad("--refresh") + "force-refresh the cached catalogs (search)\n")
-	b.WriteString(pad("--source") + "pick a hub: official, google, am (add/info/search)\n")
+	b.WriteString(pad("--source") + "pick a hub: " + hubList + " (add/info/search)\n")
 	b.WriteString(pad("--json") + "machine-readable output (used by the ui/gui front-ends)\n")
 	b.WriteString(pad("--port") + "GUI port (default 9999; 0 = random)\n")
 	b.WriteString(pad("--no-open") + "GUI: do not launch a browser\n")
 	b.WriteString("\n<app> matches an installed app by id or name (see " + paint("36", "brunton ls") + ").\n")
-	b.WriteString("Catalog names can be hub-qualified: am:android-studio, google:flutter, …\n")
+	b.WriteString("Catalog names can be hub-qualified: jetbrains:pycharm, google:flutter, am:android-studio, …\n")
 	b.WriteString("Re-running add with a newer build of the same app upgrades it in place.\n")
-	b.WriteString("Catalogs: appimage.github.io (official) + google (built-in, curated) + AM (community).\n")
+	b.WriteString("Catalogs: appimage.github.io (official), google, jetbrains and brunton (built in), AM (community).\n")
 	b.WriteString("Installing by name shows the app's details and source, then asks to confirm.\n")
 	b.WriteString(updateLegend(false) + "\n")
 	b.WriteString("\n" + paint("2", fmt.Sprintf("brunton %s · released %s · ", version, releaseDate)) +
@@ -4404,7 +4529,7 @@ func main() {
 			jsonMode = true
 		case a == "--source":
 			if i+1 >= len(args) {
-				die("--source requires a hub (official, google, am)")
+				die("--source requires a hub (%s)", hubList)
 			}
 			i++
 			source = strings.ToLower(args[i])
@@ -4459,7 +4584,7 @@ func main() {
 	}
 	migrateLegacyRoot()
 	if source != "" && !isValidHub(source) {
-		die("unknown hub '%s' (valid hubs: official, google, am)", source)
+		die("unknown hub '%s' (valid hubs: %s)", source, hubList)
 	}
 	if len(rest) == 0 {
 		if jsonMode {

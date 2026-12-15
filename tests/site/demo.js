@@ -3,7 +3,7 @@
 // searches the same catalogs as the app, and installs nothing.
 (() => {
     const HOME = '/home/you/.local/', DAY = 864e5, ago = (days) => new Date(Date.now() - days * DAY).toISOString();
-    const GOOGLE = /*GOOGLE*/[]; // from googleEntries in main.go
+    const GOOGLE = /*GOOGLE*/[]; // the built-in catalogs (builtinEntries in main.go)
     const VERSION = /*VERSION*/{};
 
     // --- pretend installs ---
@@ -47,10 +47,10 @@
     };
     const LATER = 'Brunton finds the latest download for your computer when you install it.';
     const info = async (ref) => {
-        const [, hub, name] = ref.match(/^(?:(official|google|am):)?(.*)$/), same = (x) => String(x).toLowerCase() === name.toLowerCase();
+        const [, hub, name] = ref.match(/^(?:(official|google|jetbrains|brunton|am):)?(.*)$/), same = (x) => String(x).toLowerCase() === name.toLowerCase();
         const mine = apps.find((a) => (same(a.id) || same(a.name)) && (!hub || !a.catalog || a.catalog === hub));
         if (mine) return { installed: true, name: mine.name, app: mine, details: details(mine) };
-        const order = ['official', 'google', 'am'];
+        const order = ['brunton', 'jetbrains', 'official', 'google', 'am'];
         const a = (await catalogs()).filter((x) => same(x.name) && (!hub || x.catalog === hub)).sort((x, y) => order.indexOf(x.catalog) - order.indexOf(y.catalog))[0];
         if (!a) throw new Error(`no app called ${name}`);
         let repo = a.github, release;
@@ -82,7 +82,7 @@
             case 'version': return VERSION;
             case 'search': return search(query.get('q'), query.get('hub'));
             case 'info': return structuredClone(await info(query.get('app')));
-            case 'refresh': { loading = null; const all = await catalogs(), n = (c) => all.filter((a) => a.catalog === c).length; return { official: n('official'), google: n('google'), am: n('am') }; }
+            case 'refresh': { loading = null; const all = await catalogs(), n = (c) => all.filter((a) => a.catalog === c).length; return Object.fromEntries(['official', 'google', 'jetbrains', 'brunton', 'am'].map((c) => [c, n(c)])); }
             case 'rm': await pause(900); apps = apps.filter((a) => a.id !== body.target); return {};
             case 'update':
                 await pause(2600);

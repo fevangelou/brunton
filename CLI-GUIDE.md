@@ -347,7 +347,7 @@ given).
 | `--force`   | add / bare    | Reinstall even if the identical file is installed   |
 | `--yes`/`-y`| add by name   | Skip the install confirmation                       |
 | `--refresh` | search        | Force-refresh the cached catalogs                   |
-| `--source`  | add/info/search | Restrict to one hub: `official`, `google`, `am`   |
+| `--source`  | add/info/search | Restrict to one hub: `official`, `google`, `jetbrains`, `brunton`, `am` |
 | `--all`     | update        | Update every installed app (no app argument)        |
 | `--yes`/`-y`| self-uninstall | Skip the confirmation                              |
 
@@ -357,16 +357,20 @@ Legacy options kept for compatibility: `--list`, `--uninstall <id>`.
 
 ## App catalogs
 
-Brunton searches two catalogs, cached in `~/.cache/brunton/` (24-hour TTL,
-stale cache used as offline fallback):
+Brunton searches five catalogs. The two feeds are cached in
+`~/.cache/brunton/` (24-hour TTL, stale cache used as offline fallback); the
+three built-in ones need no cache:
 
 | Catalog    | Source                                        | Trust model                          |
 |------------|-----------------------------------------------|--------------------------------------|
 | `official` | [appimage.github.io](https://appimage.github.io) `feed.json` (~5,000 apps) | Community-curated, automated-tested upstream AppImages; links point to the authors' own releases |
 | `google`   | Built-in Brunton-curated table of Google products (10 entries, see below) | First-party Google downloads, every entry's "latest" mechanism verified |
+| `jetbrains` | Built-in: JetBrains IDEs and Toolbox App (12 entries), from JetBrains' release data service | First-party downloads with JetBrains' published SHA-256, checked on install and update |
+| `brunton`  | Built-in: popular apps fetched from their makers (Viber, Beeper) | First-party downloads, every entry's "latest" mechanism verified |
 | `am`       | [AM database](https://github.com/ivan-hc/AM) (`programs/<arch>-appimages`, ~10,500 AppImages) | Community database; builds **may be unofficial** — results are labeled, check the source |
 
-Name collisions prefer `official` > `google` > `am`.
+Name collisions prefer `brunton` > `jetbrains` > `official` > `google` > `am`:
+the built-in entries go straight to the vendor.
 
 ### Choosing a hub explicitly
 
@@ -406,6 +410,18 @@ re-resolves the latest version):
 | `android-platform-tools` | adb + fastboot (CLI) | zip | fixed `_latest` URL |
 | `android-cmdline-tools` | sdkmanager + avdmanager (CLI) | zip | fixed `_latest` URL |
 | `google-cloud-sdk` | gcloud + gsutil + bq (CLI) | tar.gz | fixed rapid-channel URL |
+
+### The jetbrains and brunton catalogs
+
+`jetbrains`: `intellij-idea`, `pycharm`, `webstorm`, `goland`, `rider`,
+`clion`, `phpstorm`, `rubymine`, `datagrip`, `rustrover`, `dataspell` and
+`jetbrains-toolbox`, resolved through
+`data.services.jetbrains.com/products/releases` (x86_64 and arm64). The
+published SHA-256 is verified, and an update downloads nothing when it
+matches the installed file.
+
+`brunton`: `viber` (x86_64) and `beeper` (x86_64, arm64), from the makers'
+own "latest" download links.
 
 CLI/SDK entries install files and `~/.local/bin` symlinks only — no menu
 entries, icons or MIME handlers. Entries unsupported on your architecture

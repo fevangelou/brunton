@@ -231,6 +231,8 @@
         <button data-act="hub" data-id="" aria-pressed="true">All catalogs</button>
         <button data-act="hub" data-id="official" aria-pressed="false" title="appimage.github.io, tested AppImages">Official</button>
         <button data-act="hub" data-id="google" aria-pressed="false" title="Google products, picked by Brunton">Google</button>
+        <button data-act="hub" data-id="jetbrains" aria-pressed="false" title="JetBrains IDEs and Toolbox App">JetBrains</button>
+        <button data-act="hub" data-id="brunton" aria-pressed="false" title="Apps Brunton fetches straight from their makers">Brunton</button>
         <button data-act="hub" data-id="am" aria-pressed="false" title="Community database, builds may be unofficial">AM community</button>
       </div>
       <button class="link" data-op data-act="refresh">Refresh catalogs</button>
@@ -258,7 +260,7 @@
 // searches the same catalogs as the app, and installs nothing.
 (() => {
     const HOME = '/home/you/.local/', DAY = 864e5, ago = (days) => new Date(Date.now() - days * DAY).toISOString();
-    const GOOGLE = [{"name": "antigravity", "catalog": "google", "description": "Google Antigravity — agentic desktop app for launching, guiding and monitoring AI agents"}, {"name": "antigravity-ide", "catalog": "google", "description": "Google Antigravity IDE — standalone AI-first code editor with integrated agent panels"}, {"name": "android-studio", "catalog": "google", "description": "Android Studio — the official IDE for Android app development, with Gemini"}, {"name": "chrome-for-testing", "catalog": "google", "description": "Chrome for Testing — stable-channel Chrome build for automated testing (portable zip)"}, {"name": "chromium", "catalog": "google", "description": "Chromium — continuous snapshot builds of the open-source browser behind Chrome"}, {"name": "flutter", "catalog": "google", "description": "Flutter SDK — Google's UI toolkit for building natively compiled multi-platform apps"}, {"name": "dart-sdk", "catalog": "google", "description": "Dart SDK — the Dart language compiler and tooling (stable channel)"}, {"name": "android-platform-tools", "catalog": "google", "description": "Android SDK Platform-Tools — adb and fastboot"}, {"name": "android-cmdline-tools", "catalog": "google", "description": "Android SDK Command-line Tools — sdkmanager and avdmanager"}, {"name": "google-cloud-sdk", "catalog": "google", "description": "Google Cloud SDK — gcloud, gsutil and bq command-line tools"}]; // from googleEntries in main.go
+    const GOOGLE = [{"name": "antigravity", "catalog": "google", "description": "Google Antigravity — agentic desktop app for launching, guiding and monitoring AI agents"}, {"name": "antigravity-ide", "catalog": "google", "description": "Google Antigravity IDE — standalone AI-first code editor with integrated agent panels"}, {"name": "android-studio", "catalog": "google", "description": "Android Studio — the official IDE for Android app development, with Gemini"}, {"name": "chrome-for-testing", "catalog": "google", "description": "Chrome for Testing — stable-channel Chrome build for automated testing (portable zip)"}, {"name": "chromium", "catalog": "google", "description": "Chromium — continuous snapshot builds of the open-source browser behind Chrome"}, {"name": "flutter", "catalog": "google", "description": "Flutter SDK — Google's UI toolkit for building natively compiled multi-platform apps"}, {"name": "dart-sdk", "catalog": "google", "description": "Dart SDK — the Dart language compiler and tooling (stable channel)"}, {"name": "android-platform-tools", "catalog": "google", "description": "Android SDK Platform-Tools — adb and fastboot"}, {"name": "android-cmdline-tools", "catalog": "google", "description": "Android SDK Command-line Tools — sdkmanager and avdmanager"}, {"name": "google-cloud-sdk", "catalog": "google", "description": "Google Cloud SDK — gcloud, gsutil and bq command-line tools"}, {"name": "intellij-idea", "catalog": "jetbrains", "description": "JetBrains IntelliJ IDEA — the IDE for Java and Kotlin"}, {"name": "pycharm", "catalog": "jetbrains", "description": "JetBrains PyCharm — the Python IDE"}, {"name": "webstorm", "catalog": "jetbrains", "description": "JetBrains WebStorm — the JavaScript and TypeScript IDE"}, {"name": "goland", "catalog": "jetbrains", "description": "JetBrains GoLand — the Go IDE"}, {"name": "rider", "catalog": "jetbrains", "description": "JetBrains Rider — the .NET and game development IDE"}, {"name": "clion", "catalog": "jetbrains", "description": "JetBrains CLion — the C and C++ IDE"}, {"name": "phpstorm", "catalog": "jetbrains", "description": "JetBrains PhpStorm — the PHP IDE"}, {"name": "rubymine", "catalog": "jetbrains", "description": "JetBrains RubyMine — the Ruby and Rails IDE"}, {"name": "datagrip", "catalog": "jetbrains", "description": "JetBrains DataGrip — the IDE for databases and SQL"}, {"name": "rustrover", "catalog": "jetbrains", "description": "JetBrains RustRover — the Rust IDE"}, {"name": "dataspell", "catalog": "jetbrains", "description": "JetBrains DataSpell — the IDE for data analysis"}, {"name": "jetbrains-toolbox", "catalog": "jetbrains", "description": "JetBrains Toolbox App — installs, updates and opens JetBrains IDEs"}, {"name": "viber", "catalog": "brunton", "description": "Viber — calls and messages, from Rakuten Viber's own download"}, {"name": "beeper", "catalog": "brunton", "description": "Beeper by Automattic — all your chats in one app"}]; // the built-in catalogs (builtinEntries in main.go)
     const VERSION = {"version": "1.0", "released": "2026-12-14"};
 
     // --- pretend installs ---
@@ -302,10 +304,10 @@
     };
     const LATER = 'Brunton finds the latest download for your computer when you install it.';
     const info = async (ref) => {
-        const [, hub, name] = ref.match(/^(?:(official|google|am):)?(.*)$/), same = (x) => String(x).toLowerCase() === name.toLowerCase();
+        const [, hub, name] = ref.match(/^(?:(official|google|jetbrains|brunton|am):)?(.*)$/), same = (x) => String(x).toLowerCase() === name.toLowerCase();
         const mine = apps.find((a) => (same(a.id) || same(a.name)) && (!hub || !a.catalog || a.catalog === hub));
         if (mine) return { installed: true, name: mine.name, app: mine, details: details(mine) };
-        const order = ['official', 'google', 'am'];
+        const order = ['brunton', 'jetbrains', 'official', 'google', 'am'];
         const a = (await catalogs()).filter((x) => same(x.name) && (!hub || x.catalog === hub)).sort((x, y) => order.indexOf(x.catalog) - order.indexOf(y.catalog))[0];
         if (!a) throw new Error(`no app called ${name}`);
         let repo = a.github, release;
@@ -337,7 +339,7 @@
             case 'version': return VERSION;
             case 'search': return search(query.get('q'), query.get('hub'));
             case 'info': return structuredClone(await info(query.get('app')));
-            case 'refresh': { loading = null; const all = await catalogs(), n = (c) => all.filter((a) => a.catalog === c).length; return { official: n('official'), google: n('google'), am: n('am') }; }
+            case 'refresh': { loading = null; const all = await catalogs(), n = (c) => all.filter((a) => a.catalog === c).length; return Object.fromEntries(['official', 'google', 'jetbrains', 'brunton', 'am'].map((c) => [c, n(c)])); }
             case 'rm': await pause(900); apps = apps.filter((a) => a.id !== body.target); return {};
             case 'update':
                 await pause(2600);
@@ -367,7 +369,7 @@
 <script>
 const token = new URLSearchParams(location.search).get('token') || '';
 const $ = id => document.getElementById(id);
-const HUBS = { official: 'Official', google: 'Google', am: 'AM' };
+const HUBS = { official: 'Official', google: 'Google', jetbrains: 'JetBrains', brunton: 'Brunton', am: 'AM' };
 const TAGLINE = 'install anything. no root.';
 let apps = [], hub = '', seq = 0, timer, first = null;
 let job = null; // the one running operation: { label, id }
@@ -662,7 +664,7 @@ const actions = {
   refresh: () => run('Refreshing catalogs', null, async () => {
     const r = await post('/api/refresh', {});
     search();
-    return { text: `${(r.official + r.am + r.google).toLocaleString()} apps in the catalogs.` };
+    return { text: `${Object.values(r).reduce((a, b) => a + b, 0).toLocaleString()} apps in the catalogs.` };
   }),
 };
 document.addEventListener('click', e => {

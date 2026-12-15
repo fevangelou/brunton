@@ -178,8 +178,8 @@ def demo():
             sys.exit(f"web/index.html changed: expected {count}× {old!r}; adapt demo() in tests/build-site.py")
         app = app.replace(old, new)
 
-    google = [{"name": n, "catalog": "google", "description": d} for n, d in
-              re.findall(r'^\t\{name: "([^"]+)",.*?desc: "([^"]+)"', main, re.M)]
+    google = [{"name": n, "catalog": h, "description": d} for h, n, d in
+              re.findall(r'^\t\{hub: "([^"]+)", name: "([^"]+)",.*?desc: "([^"]+)"', main, re.M)]
     if len(google) < 5:
         sys.exit("cannot read googleEntries from main.go")
     server = (ROOT / "tests/site/demo.js").read_text()

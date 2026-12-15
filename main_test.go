@@ -422,8 +422,8 @@ func TestDownloadIsNamedAfterTheRealFile(t *testing.T) {
 	}
 }
 
-func TestGoogleAppsHaveProperNames(t *testing.T) {
-	for _, e := range googleEntries {
+func TestBuiltinAppsHaveProperNames(t *testing.T) {
+	for _, e := range builtinEntries {
 		if e.cli {
 			continue
 		}

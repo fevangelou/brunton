@@ -209,6 +209,8 @@
         <button data-act="hub" data-id="" aria-pressed="true">All catalogs</button>
         <button data-act="hub" data-id="official" aria-pressed="false" title="appimage.github.io, tested AppImages">Official</button>
         <button data-act="hub" data-id="google" aria-pressed="false" title="Google products, picked by Brunton">Google</button>
+        <button data-act="hub" data-id="jetbrains" aria-pressed="false" title="JetBrains IDEs and Toolbox App">JetBrains</button>
+        <button data-act="hub" data-id="brunton" aria-pressed="false" title="Apps Brunton fetches straight from their makers">Brunton</button>
         <button data-act="hub" data-id="am" aria-pressed="false" title="Community database, builds may be unofficial">AM community</button>
       </div>
       <button class="link" data-op data-act="refresh">Refresh catalogs</button>
@@ -233,7 +235,7 @@
 <script>
 const token = new URLSearchParams(location.search).get('token') || '';
 const $ = id => document.getElementById(id);
-const HUBS = { official: 'Official', google: 'Google', am: 'AM' };
+const HUBS = { official: 'Official', google: 'Google', jetbrains: 'JetBrains', brunton: 'Brunton', am: 'AM' };
 const TAGLINE = 'install anything. no root.';
 let apps = [], hub = '', seq = 0, timer, first = null;
 let job = null; // the one running operation: { label, id }
@@ -528,7 +530,7 @@ const actions = {
   refresh: () => run('Refreshing catalogs', null, async () => {
     const r = await post('/api/refresh', {});
     search();
-    return { text: `${(r.official + r.am + r.google).toLocaleString()} apps in the catalogs.` };
+    return { text: `${Object.values(r).reduce((a, b) => a + b, 0).toLocaleString()} apps in the catalogs.` };
   }),
 };
 document.addEventListener('click', e => {
