@@ -260,9 +260,9 @@ td:first-child:not(:last-child) {min-width:12rem;}
 
 /* --- Section textures: full-bleed backgrounds behind a .wrap section --- */
 .blueprint,
-.veiled {position:relative;isolation:isolate;}
+.tinted {position:relative;isolation:isolate;}
 .blueprint::before,
-.veiled::before {content:"";position:absolute;z-index:-1;inset:0 calc(50% - 50vw);}
+.tinted::before {content:"";position:absolute;z-index:-1;inset:0 calc(50% - 50vw);}
 
 /* the install section is drawn on a drafting grid, with the logo's sketch */
 .blueprint::before {background-image:linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px), linear-gradient(var(--grid-fine) 1px, transparent 1px), linear-gradient(90deg, var(--grid-fine) 1px, transparent 1px);background-size:120px 120px, 120px 120px, 24px 24px, 24px 24px;background-position:center top;--grid:color-mix(in srgb, var(--ink) 10%, transparent);--grid-fine:color-mix(in srgb, var(--ink) 4.5%, transparent);}
@@ -270,8 +270,9 @@ td:first-child:not(:last-child) {min-width:12rem;}
 .sketch svg {display:block;width:100%;height:auto;overflow:visible;}
 .blueprint .cmd {background:color-mix(in srgb, var(--wash) 92%, transparent);}
 
-/* the catalogs section shows a list of apps under a veil */
-.veiled::before {background:linear-gradient(90deg, var(--veil-strong) 0%, var(--veil-strong) 45%, var(--veil-soft) 100%), url("../../images/screenshots/brunton-web.png") right 22% / max(1500px, 105%) auto no-repeat;filter:blur(1.5px);--veil-strong:color-mix(in srgb, var(--paper) 96%, transparent);--veil-soft:color-mix(in srgb, var(--paper) 80%, transparent);}
+/* the catalogs section sits on pale yellow paper */
+.tinted::before {background:var(--tint);}
+.tinted {--tint:#fffbe3;}
 
 /* --- Why: the format it is all about --- */
 .why-lead {display:grid;grid-template-columns:minmax(0, 1fr) minmax(0, 15rem);gap:2rem clamp(2rem, 6vw, 6rem);align-items:start;margin-top:1.25rem;}
@@ -282,7 +283,7 @@ td:first-child:not(:last-child) {min-width:12rem;}
 .appimage figcaption {margin-top:1rem;color:var(--soft);}
 
 @media (prefers-color-scheme: dark) {
-    .veiled::before {background-image:linear-gradient(90deg, var(--veil-strong) 0%, var(--veil-strong) 45%, var(--veil-soft) 100%), url("../../images/screenshots/brunton-web-dark.png");}
+    .tinted {--tint:#1a180c;}
 }
 @media (max-width: 1000px) {
     .sketch {display:none;}
