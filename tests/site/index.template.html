@@ -124,8 +124,16 @@
             <section id="why" class="wrap">
                 <p class="mark" aria-hidden="true"><span>why</span><i class="bar"></i></p>
                 <h2>AppImage never had a proper installer</h2>
-                {{para:never a proper installer}}
-                {{para:is that missing installer}}
+                <div class="why-lead">
+                    <div>
+                        {{para:never a proper installer}}
+                        {{para:is that missing installer}}
+                    </div>
+                    <figure class="appimage">
+                        <span class="logo" style="mask-image:url(images/appimage.svg)"></span>
+                        <figcaption class="mono">AppImage: one file, any distribution</figcaption>
+                    </figure>
+                </div>
                 {{para:A new wave of apps}}
                 {{para:Installed and updated with Brunton}}
                 <div class="scroll">
@@ -146,7 +154,8 @@
             </section>
 
 
-            <section id="install" class="wrap">
+            <section id="install" class="wrap blueprint">
+                <div class="sketch" aria-hidden="true">{{sketch}}</div>
                 <p class="mark" aria-hidden="true"><span>install</span><i class="bar"></i></p>
                 <h2>Install it your way</h2>
                 <h3 class="step">The binary, on any distribution</h3>
@@ -179,7 +188,7 @@
                 </div>
             </section>
 
-            <section id="catalogs" class="wrap">
+            <section id="catalogs" class="wrap veiled">
                 <p class="mark" aria-hidden="true"><span>catalogs</span><i class="bar"></i></p>
                 <h2>About 15,000 apps, by name</h2>
                 <p class="intro">Before it installs anything by name, Brunton shows the app’s details and the exact download link, and asks first.</p>

@@ -143,6 +143,7 @@ tabs, panels = families()
 values = {
     "description": DESCRIPTION, "stamp": stamp, "jsonld": json.dumps(jsonld, indent=2, ensure_ascii=False), "family-tabs": tabs, "family-panels": panels,
     "wordmark": re.search(r' d="([^"]+)"', (ROOT / "docs/images/logo/svg/brunton-wordmark-color.svg").read_text())[1],
+    "sketch": re.sub(r"<!--.*?-->\n", "", (ROOT / "docs/assets/img/sketch.svg").read_text().strip()),
     "catalogs": catalogs(), "shells": shells(), "changelog": changes(), "analytics": (ROOT / "tests/site/analytics.html").read_text().rstrip("\n"),
     "google": inline(re.search(r"^(The `google` catalog has .+)$", readme, re.M)[1]),
 }

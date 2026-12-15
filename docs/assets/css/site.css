@@ -23,7 +23,7 @@
 ::before,
 ::after {box-sizing:border-box;}
 html {scroll-behavior:smooth;scroll-padding-top:3.5rem;-webkit-text-size-adjust:100%;}
-body {margin:0;background:var(--paper);color:var(--ink);font:400 1.125rem/1.6 var(--sans);}
+body {overflow-x:clip;margin:0;background:var(--paper);color:var(--ink);font:400 1.125rem/1.6 var(--sans);}
 [hidden] {display:none !important;}
 .wrap {width:min(1200px, 100% - 3rem);margin-inline:auto;}
 a {color:inherit;text-decoration-thickness:2px;text-underline-offset:.2em;}
@@ -256,4 +256,40 @@ td:first-child:not(:last-child) {min-width:12rem;}
 }
 @media (prefers-reduced-motion: reduce) {
     .faces-tabs img {transition:none;}
+}
+
+/* --- Section textures: full-bleed backgrounds behind a .wrap section --- */
+.blueprint,
+.veiled {position:relative;isolation:isolate;}
+.blueprint::before,
+.veiled::before {content:"";position:absolute;z-index:-1;inset:0 calc(50% - 50vw);}
+
+/* the install section is drawn on a drafting grid, with the logo's sketch */
+.blueprint::before {background-image:linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px), linear-gradient(var(--grid-fine) 1px, transparent 1px), linear-gradient(90deg, var(--grid-fine) 1px, transparent 1px);background-size:120px 120px, 120px 120px, 24px 24px, 24px 24px;background-position:center top;--grid:color-mix(in srgb, var(--ink) 10%, transparent);--grid-fine:color-mix(in srgb, var(--ink) 4.5%, transparent);}
+.sketch {position:absolute;top:clamp(3rem, 7vw, 5.5rem);right:0;width:min(560px, 44%);opacity:.6;pointer-events:none;}
+.sketch svg {display:block;width:100%;height:auto;overflow:visible;}
+.blueprint .cmd {background:color-mix(in srgb, var(--wash) 92%, transparent);}
+
+/* the catalogs section shows a list of apps under a veil */
+.veiled::before {background:linear-gradient(90deg, var(--veil-strong) 0%, var(--veil-strong) 45%, var(--veil-soft) 100%), url("../../images/screenshots/brunton-web.png") right 22% / max(1500px, 105%) auto no-repeat;filter:blur(1.5px);--veil-strong:color-mix(in srgb, var(--paper) 96%, transparent);--veil-soft:color-mix(in srgb, var(--paper) 80%, transparent);}
+
+/* --- Why: the format it is all about --- */
+.why-lead {display:grid;grid-template-columns:minmax(0, 1fr) minmax(0, 15rem);gap:2rem clamp(2rem, 6vw, 6rem);align-items:start;margin-top:1.25rem;}
+.why-lead .intro:first-child {margin-top:0;}
+.why-lead .intro + .intro {margin-top:1.25rem;}
+.appimage {margin:0;}
+.appimage .logo {display:block;width:100%;height:auto;aspect-ratio:1;}
+.appimage figcaption {margin-top:1rem;color:var(--soft);}
+
+@media (prefers-color-scheme: dark) {
+    .veiled::before {background-image:linear-gradient(90deg, var(--veil-strong) 0%, var(--veil-strong) 45%, var(--veil-soft) 100%), url("../../images/screenshots/brunton-web-dark.png");}
+}
+@media (max-width: 1000px) {
+    .sketch {display:none;}
+}
+@media (max-width: 760px) {
+    .why-lead {grid-template-columns:minmax(0, 1fr);}
+    .appimage {display:flex;align-items:center;gap:1.25rem;}
+    .appimage .logo {width:5rem;flex:none;}
+    .appimage figcaption {margin:0;}
 }
