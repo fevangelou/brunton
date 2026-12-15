@@ -7,7 +7,7 @@
     "linux-arm64": "https://github.com/fevangelou/brunton/releases/download/v1.0/brunton-linux-arm64"
   },
   "sha256": {
-    "linux-amd64": "3a5fb1dedc1e96acc58d9c6c2927a3c4c188cf90ac8e8a5f5c1a9f1b578be136",
-    "linux-arm64": "c2867be4383a6bed08381231183dc6ad57c075e36e33c6505ae1b8a992f5775b"
+    "linux-amd64": "2e78181075522935da442b2769ba5681a638ec3f3ecf026e6f05d6359bf4439c",
+    "linux-arm64": "1ad73a129bcc60138d843d5abc24f5049891a3bf8d065d555fdc517d3ce60760"
   }
 }
