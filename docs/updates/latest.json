@@ -1,13 +1,13 @@
 {
   "version": "1.0",
-  "release_date": "2026-12-14",
+  "release_date": "2026-12-15",
   "url": "https://github.com/fevangelou/brunton/releases/tag/v1.0",
   "assets": {
     "linux-amd64": "https://github.com/fevangelou/brunton/releases/download/v1.0/brunton-linux-amd64",
     "linux-arm64": "https://github.com/fevangelou/brunton/releases/download/v1.0/brunton-linux-arm64"
   },
   "sha256": {
-    "linux-amd64": "5a2793f6325dd73c743b5522aeb96e7683e229318b032b7bae181ed803b18e9f",
-    "linux-arm64": "c6cea974b1a14380ec557ad500666c4c07cf9a04f48da7c6d96aca709377096b"
+    "linux-amd64": "1d8441a78cb1b5665dc209711acd7ff03dad5a25c9aca5511131e94e24cae5ef",
+    "linux-arm64": "365c47ebe3e9268757e34620a9b8f0075ae97a1515becf3da429ed1d6ab1570b"
   }
 }
