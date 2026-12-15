@@ -146,15 +146,19 @@ values = {
     "catalogs": catalogs(), "shells": shells(), "changelog": changes(), "analytics": (ROOT / "tests/site/analytics.html").read_text().rstrip("\n"),
     "google": inline(re.search(r"^(The `google` catalog has .+)$", readme, re.M)[1]),
 }
-def para(start):
+def text(start, cls=""):
     """The README paragraph containing the given words."""
     for p in readme.split("\n\n"):
         if start in p:
-            return '<p class="intro">' + inline(" ".join(p.split())) + "</p>"
+            return f"<p{cls}>" + inline(" ".join(p.split())) + "</p>"
     sys.exit(f"no README paragraph with {start!r}")
 
 
-makers = {"block": block, "table": table, "list": bullets, "para": para}
+def para(start):  # an introductory paragraph, in the larger size
+    return text(start, ' class="intro"')
+
+
+makers = {"block": block, "table": table, "list": bullets, "para": para, "text": text}
 
 
 def fill(m):
