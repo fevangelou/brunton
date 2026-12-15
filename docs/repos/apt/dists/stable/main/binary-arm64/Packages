@@ -1,13 +1,13 @@
 Package: brunton
-Version: 1.0-7
+Version: 1.0-8
 Architecture: arm64
 Maintainer: Nuevvo Webware P.C. <https://github.com/fevangelou/brunton>
 Installed-Size: 8248
-Filename: pool/main/brunton_1.0-7_arm64.deb
-Size: 3016318
-MD5sum: f4ed5049cd5c6af61a182bc0e0870c3d
-SHA1: 5095c48c21ae20db859e4929b77b2b6a33095c6a
-SHA256: 955ee5acbe96c5fe38f690756f263857c5c020352ab04517fc0abb6e112c195b
+Filename: pool/main/brunton_1.0-8_arm64.deb
+Size: 3019702
+MD5sum: 5a7234d74ac723e71a8eb93bd504793d
+SHA1: 63a044a5522e591ed10be731c9dcf085673a7402
+SHA256: 9fc9ecff11931267df9bd23c34eaf09406ffd26e50a678706d2d4891efb140db
 Section: utils
 Priority: optional
 Homepage: https://brunton.nuevvo.com
