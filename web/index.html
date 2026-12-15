@@ -279,10 +279,10 @@ function goOffline() {
 
 // --- wording ---
 const bundle = a => a.format === 'tar' || a.format === 'zip';
-const hands = a => a.source_url || (a.update?.method === 'self' && !bundle(a)); // updatable without fetching a file yourself
+const hands = a => a.source_url || a.update?.provider === 'vscode' || (a.update?.method === 'self' && !bundle(a)); // updatable without fetching a file yourself
 function updates(a) {
   if (a.update?.method === 'self' && !bundle(a)) return 'Updates itself';
-  if (a.source_url) return 'Updates from here';
+  if (a.source_url || a.update?.provider === 'vscode') return 'Updates from here';
   if (a.update?.method === 'zsync') return 'Updates with AppImageUpdate';
   return 'Needs a newer file to update';
 }

@@ -26,7 +26,8 @@ type tuiApp struct {
 	Format    string `json:"format"`
 	SourceURL string `json:"source_url"`
 	Update    *struct {
-		Method string `json:"method"`
+		Method   string `json:"method"`
+		Provider string `json:"provider"`
 	} `json:"update"`
 }
 
@@ -505,7 +506,7 @@ func (a tuiApp) updates() string {
 	switch {
 	case a.updateMethod() == "self" && !bundle:
 		return "Updates itself"
-	case a.SourceURL != "":
+	case a.SourceURL != "", a.Update != nil && a.Update.Provider == "vscode":
 		return "Updates from here"
 	case a.updateMethod() == "zsync":
 		return "Updates with AppImageUpdate"

@@ -210,9 +210,9 @@ func TestUpdateStaysOnRecordedHub(t *testing.T) {
 		offURL: offBody, amURL: amBody,
 		amBaseURL + archSuffix() + "/dup": `SITE="com/dup"`,
 	}, 404)
-	u, _, err := resolveLatestSource(&metadata{Name: "dup", Catalog: "am", CatalogID: "dup", SourceURL: "https://x.test/dup.AppImage"})
-	if err != nil || !strings.Contains(u, "com/dup") {
-		t.Fatalf("am install resolved to %q (err %v), want the am build", u, err)
+	src, err := resolveLatestSource(&metadata{Name: "dup", Catalog: "am", CatalogID: "dup", SourceURL: "https://x.test/dup.AppImage"})
+	if err != nil || !strings.Contains(src.url, "com/dup") {
+		t.Fatalf("am install resolved to %q (err %v), want the am build", src.url, err)
 	}
 }
 
@@ -275,7 +275,7 @@ func TestUpdateReportsFailedCheckInsteadOfCurrent(t *testing.T) {
 func TestUpdateReportsNewReleaseWithoutUsableAsset(t *testing.T) {
 	u, body := release("o/app", "v2", "app.deb")
 	fakeHTTP(t, map[string]string{u: body}, 404)
-	if got, _, err := resolveLatestSource(&metadata{Name: "app", SourceURL: pinned}); err == nil {
+	if got, err := resolveLatestSource(&metadata{Name: "app", SourceURL: pinned}); err == nil {
 		t.Errorf("resolved to %q with no error; v2 exists but cannot be installed", got)
 	}
 }
@@ -283,18 +283,18 @@ func TestUpdateReportsNewReleaseWithoutUsableAsset(t *testing.T) {
 func TestUpdateRefetchesPinnedURLWhenItIsTheLatestRelease(t *testing.T) {
 	u, body := release("o/app", "v1", "app.tar.gz")
 	fakeHTTP(t, map[string]string{u: body}, 404)
-	got, _, err := resolveLatestSource(&metadata{Name: "app",
+	got, err := resolveLatestSource(&metadata{Name: "app",
 		SourceURL: "https://github.com/o/app/releases/download/v1/app.tar.gz"})
-	if got != "" || err != nil {
-		t.Errorf("got %q, %v; want the plain re-fetch path", got, err)
+	if got.url != "https://github.com/o/app/releases/download/v1/app.tar.gz" || err != nil {
+		t.Errorf("got %+v, %v; want the same file again", got, err)
 	}
 }
 
 func TestUpdateAllowsMissingGenericFeed(t *testing.T) {
 	fakeHTTP(t, nil, 404)
-	got, _, err := resolveLatestSource(&metadata{Name: "app", SourceURL: "https://x.test/latest.AppImage",
+	got, err := resolveLatestSource(&metadata{Name: "app", SourceURL: "https://x.test/latest.AppImage",
 		Update: &updateInfo{Method: "self", Provider: "generic", FeedURL: "https://x.test/feed"}})
-	if got != "" || err != nil {
+	if got.url != "" || err != nil {
 		t.Errorf("got %q, %v; want the plain re-fetch path", got, err)
 	}
 }

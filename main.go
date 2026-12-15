@@ -810,6 +810,11 @@ func (u updateInfo) summary() string {
 		return s + ")"
 	case "zsync":
 		return "zsync (AppImageUpdate)"
+	case "manual":
+		if u.Provider == "vscode" {
+			return "manual (brunton update uses the app's update service)"
+		}
+		return "manual (re-fetch newer build)"
 	default:
 		return "manual (re-fetch newer build)"
 	}
@@ -1165,10 +1170,44 @@ func detectElectronDir(dir string) *updateInfo {
 	return nil
 }
 
+// vscodeUpdate reads the update service of a VS Code-based app (Devin,
+// Windsurf, VSCodium, …). Their bundled code mentions electron's autoUpdater
+// and github.com/microsoft/vscode, so the Electron checks would mistake them
+// for self-updating apps; on Linux, archives of them never update themselves.
+func vscodeUpdate(root string) *updateInfo {
+	data, err := os.ReadFile(filepath.Join(root, "resources", "app", "product.json"))
+	if err != nil {
+		return nil
+	}
+	var p struct {
+		Quality   string `json:"quality"`
+		UpdateURL string `json:"updateUrl"`
+	}
+	if json.Unmarshal(data, &p) != nil {
+		return nil
+	}
+	u := &updateInfo{Method: "manual"}
+	host := ""
+	if pu, err := url.Parse(p.UpdateURL); err == nil {
+		host = strings.ToLower(pu.Hostname())
+	}
+	arch := map[string]string{"amd64": "x64", "arm64": "arm64"}[runtime.GOARCH]
+	// GitHub release pages are followed through the source URL instead
+	if strings.HasPrefix(p.UpdateURL, "https://") && host != "" && !strings.HasSuffix(host, "example.com") && host != "github.com" &&
+		regexp.MustCompile(`^[a-z]+$`).MatchString(p.Quality) && arch != "" {
+		u.Mechanism, u.Provider = "VS Code update service", "vscode"
+		u.FeedURL = strings.TrimRight(p.UpdateURL, "/") + "/api/update/linux-" + arch + "/" + p.Quality + "/latest"
+	}
+	return u
+}
+
 func detectUpdate(root, appimage string) updateInfo {
 	// electron-updater config can sit next to the asar (Antigravity/Google style)
 	if data, err := os.ReadFile(filepath.Join(root, "resources", "app-update.yml")); err == nil {
 		return parseAppUpdateYML(data)
+	}
+	if vs := vscodeUpdate(root); vs != nil {
+		return *vs
 	}
 	if eu := detectElectronAsar(filepath.Join(root, "resources", "app.asar")); eu != nil {
 		return *eu
@@ -1231,7 +1270,11 @@ func hasAppExt(name string) bool {
 }
 
 // downloadFile fetches a URL into destDir, returning the saved path.
-func downloadFile(rawURL, destDir string) string {
+func downloadFile(rawURL, destDir string) string { return downloadFileChecked(rawURL, destDir, "") }
+
+// downloadFileChecked downloads, and when want (a SHA-256) is given, refuses a
+// file that does not match it.
+func downloadFileChecked(rawURL, destDir, want string) string {
 	u, err := url.Parse(rawURL)
 	if err != nil || u.Host == "" {
 		die("invalid URL: %s", rawURL)
@@ -1335,6 +1378,15 @@ func downloadFile(rawURL, destDir string) string {
 	}
 	if tty {
 		fmt.Fprintln(os.Stderr)
+	}
+	if want != "" {
+		out.Close()
+		if got := sha256Of(dest); !strings.EqualFold(got, want) {
+			_ = os.Remove(dest)
+			die("the download does not match the SHA-256 its publisher states (got %s, want %s); nothing was installed", got, strings.ToLower(want))
+		}
+		info("  saved %s (%s, SHA-256 verified)", name, humanSize(done))
+		return dest
 	}
 	info("  saved %s (%s)", name, humanSize(done))
 	return dest
@@ -1883,9 +1935,10 @@ func cmdSearch(query string, refresh bool, hub string) {
 // --- release resolution ---
 
 type catalogAsset struct {
-	Name string `json:"name"`
-	URL  string `json:"url"`
-	Size int64  `json:"size"`
+	Name   string `json:"name"`
+	URL    string `json:"url"`
+	Size   int64  `json:"size"`
+	SHA256 string `json:"sha256,omitempty"` // published by the source, if it does
 }
 
 type catalogRelease struct {
@@ -1896,9 +1949,10 @@ type catalogRelease struct {
 type ghRelease struct {
 	TagName string `json:"tag_name"`
 	Assets  []struct {
-		Name string `json:"name"`
-		URL  string `json:"browser_download_url"`
-		Size int64  `json:"size"`
+		Name   string `json:"name"`
+		URL    string `json:"browser_download_url"`
+		Size   int64  `json:"size"`
+		Digest string `json:"digest"` // "sha256:…"
 	} `json:"assets"`
 }
 
@@ -1949,17 +2003,24 @@ func archOK(name string) bool {
 	return true
 }
 
-func assetsFromRelease(rel ghRelease) *catalogRelease {
+func assetsFromRelease(rel ghRelease) *catalogRelease { return assetsOfKind(rel, ".appimage") }
+
+// assetsOfKind keeps this machine's release files that end in suffix.
+func assetsOfKind(rel ghRelease, suffix string) *catalogRelease {
 	out := &catalogRelease{Version: rel.TagName}
 	for _, a := range rel.Assets {
-		if strings.HasSuffix(strings.ToLower(a.Name), ".appimage") && archOK(a.Name) {
-			out.Assets = append(out.Assets, catalogAsset{Name: a.Name, URL: a.URL, Size: a.Size})
+		if strings.HasSuffix(strings.ToLower(a.Name), suffix) && archOK(a.Name) {
+			out.Assets = append(out.Assets, catalogAsset{Name: a.Name, URL: a.URL, Size: a.Size, SHA256: strings.ToLower(strings.TrimPrefix(a.Digest, "sha256:"))})
 		}
 	}
 	return out
 }
 
 func resolveGitHubRelease(repo string) (*catalogRelease, error) {
+	return resolveGitHubReleaseOf(repo, ".appimage")
+}
+
+func resolveGitHubReleaseOf(repo, suffix string) (*catalogRelease, error) {
 	body, status, err := githubAPI("https://api.github.com/repos/" + repo + "/releases/latest")
 	if err != nil {
 		return nil, err
@@ -1980,7 +2041,7 @@ func resolveGitHubRelease(repo string) (*catalogRelease, error) {
 		if json.Unmarshal(body, &list) != nil || len(list) == 0 {
 			return nil, fmt.Errorf("no GitHub releases found for %s", repo)
 		}
-		return assetsFromRelease(list[0]), nil
+		return assetsOfKind(list[0], suffix), nil
 	}
 	if status != http.StatusOK {
 		return nil, fmt.Errorf("GitHub API HTTP %d for %s", status, repo)
@@ -1989,7 +2050,7 @@ func resolveGitHubRelease(repo string) (*catalogRelease, error) {
 	if json.Unmarshal(body, &rel) != nil {
 		return nil, fmt.Errorf("malformed GitHub release response for %s", repo)
 	}
-	return assetsFromRelease(rel), nil
+	return assetsOfKind(rel, suffix), nil
 }
 
 var (
@@ -2156,7 +2217,7 @@ func cmdInstallCatalog(name string, force, yes bool, hub string) {
 		die("%v", err)
 	}
 	defer os.RemoveAll(workdir)
-	path := downloadFile(best.URL, workdir)
+	path := downloadFileChecked(best.URL, workdir, best.SHA256)
 	cmdInstallDispatch(path, force, best.URL, a.Catalog, a.Name, rel.Version, a.Name)
 }
 
@@ -2822,6 +2883,7 @@ func cmdInstallBundle(path string, force bool, sourceURL, catalog, catalogID, ve
 		die("cannot install app files: %v", err)
 	}
 	_ = os.RemoveAll(oldApp)
+	removeOtherFormat(appDir, existingMeta, "tar", "")
 
 	relBinary, _ := filepath.Rel(ti.root, ti.binary)
 	binary := filepath.Join(appTree, relBinary)
@@ -3089,7 +3151,8 @@ func guessVersion(d *desktopFile, appimage string) string {
 }
 
 // cmdInstallTarget installs from a local path, a remote URL, or a catalog name.
-func cmdInstallTarget(target string, force, yes bool, catalog, catalogID, hub string) {
+// sha256, when known, is what the download must match.
+func cmdInstallTarget(target string, force, yes bool, catalog, catalogID, hub, sha256 string) {
 	switch {
 	case isURL(target):
 		workdir, err := os.MkdirTemp("", "brunton-dl-")
@@ -3097,7 +3160,7 @@ func cmdInstallTarget(target string, force, yes bool, catalog, catalogID, hub st
 			die("%v", err)
 		}
 		defer os.RemoveAll(workdir)
-		path := downloadFile(target, workdir)
+		path := downloadFileChecked(target, workdir, sha256)
 		cmdInstallDispatch(path, force, target, catalog, catalogID, "", "")
 	case fileExists(target):
 		cmdInstallDispatch(target, force, "", catalog, catalogID, "", "")
@@ -3408,6 +3471,9 @@ func cmdInstall(appimage string, force bool, sourceURL, catalog, catalogID, vers
 	if existingMeta != nil && existingMeta.AppImageFilename != "" &&
 		existingMeta.AppImageFilename != filepath.Base(abs) {
 		_ = os.Remove(filepath.Join(appDir, existingMeta.AppImageFilename))
+	}
+	if existingMeta != nil && (existingMeta.Format == "tar" || existingMeta.Format == "zip") {
+		removeOtherFormat(appDir, existingMeta, "appimage", filepath.Base(abs))
 	}
 
 	// icons
@@ -3865,7 +3931,13 @@ func resolveVendorLatest(m *metadata) (string, string, error) {
 // nothing better can exist; the caller then re-fetches the recorded URL. When
 // a check that should have worked failed, it returns the error instead:
 // re-fetching a pinned URL would wrongly report "already current".
-func resolveLatestSource(m *metadata) (string, string, error) {
+// latestSource is where the newest version of an app can be downloaded, and
+// its SHA-256 when the publisher states it.
+type latestSource struct {
+	url, how, sha256 string
+}
+
+func resolveLatestSource(m *metadata) (latestSource, error) {
 	var failed error
 	fail := func(err error) {
 		if failed == nil {
@@ -3874,13 +3946,22 @@ func resolveLatestSource(m *metadata) (string, string, error) {
 	}
 	// 0. vendor download pages (Google Antigravity family)
 	if u, how, err := resolveVendorLatest(m); u != "" {
-		return u, how, nil
+		return latestSource{url: u, how: how}, nil
 	} else if err != nil {
 		fail(err)
 	}
+	// VS Code-based apps: their own update service names the download
+	if m.Update != nil && m.Update.Provider == "vscode" && m.Update.FeedURL != "" {
+		if src, err := vscodeLatest(m.Update.FeedURL); err != nil {
+			fail(err)
+		} else {
+			return src, nil
+		}
+	}
 	// 1. GitHub release asset URL → newest release, same asset preferred
 	if mm := githubAssetRe.FindStringSubmatch(m.SourceURL); mm != nil {
-		rel, err := resolveGitHubRelease(mm[1])
+		// the same kind of file as installed: a tar.gz install stays a tar.gz
+		rel, err := resolveGitHubReleaseOf(mm[1], installedKind(m.SourceURL))
 		tag, _ := url.PathUnescape(mm[2])
 		switch {
 		case err != nil:
@@ -3888,16 +3969,17 @@ func resolveLatestSource(m *metadata) (string, string, error) {
 		case len(rel.Assets) > 0:
 			want := filepath.Base(m.SourceURL)
 			for _, as := range rel.Assets {
-				if as.Name == want {
-					return as.URL, "GitHub latest release", nil
+				if as.Name == want || versionless(as.Name) == versionless(want) {
+					return latestSource{as.URL, "GitHub latest release", as.SHA256}, nil
 				}
 			}
-			return pickAsset(rel.Assets, m.Name).URL, "GitHub latest release", nil
+			best := pickAsset(rel.Assets, m.Name)
+			return latestSource{best.URL, "GitHub latest release", best.SHA256}, nil
 		case rel.Version != tag:
 			fail(fmt.Errorf("the latest release of %s (%s) has no %s AppImage; check https://github.com/%s/releases and run: brunton add <url>",
 				mm[1], rel.Version, archSuffix(), mm[1]))
 		default:
-			return "", "", nil // pinned to the latest release already
+			return latestSource{}, nil // pinned to the latest release already
 		}
 	}
 	// 2. catalog provenance → re-resolve the entry on the same hub
@@ -3909,7 +3991,8 @@ func resolveLatestSource(m *metadata) (string, string, error) {
 		} else if len(rel.Assets) == 0 {
 			fail(fmt.Errorf("no %s AppImage in release %s", archSuffix(), rel.Version))
 		} else {
-			return pickAsset(rel.Assets, a.Name).URL, m.Catalog + " catalog", nil
+			best := pickAsset(rel.Assets, a.Name)
+			return latestSource{best.URL, m.Catalog + " catalog", best.SHA256}, nil
 		}
 	}
 	// 3. electron-updater generic feed → standard latest-linux.yml manifest.
@@ -3921,11 +4004,56 @@ func resolveLatestSource(m *metadata) (string, string, error) {
 		}
 		if data, err := fetchURLBytes(feed + "latest-linux.yml"); err == nil {
 			if u := parseUpdaterManifest(data, feed); u != "" {
-				return u, "updater manifest", nil
+				return latestSource{url: u, how: "updater manifest"}, nil
 			}
 		}
 	}
-	return "", "", failed
+	return latestSource{}, failed
+}
+
+// installedKind is the file suffix of an installed download.
+func installedKind(source string) string {
+	name := strings.ToLower(filepath.Base(source))
+	for _, suffix := range []string{".tar.gz", ".tgz", ".tar.xz", ".zip"} {
+		if strings.HasSuffix(name, suffix) {
+			return suffix
+		}
+	}
+	return ".appimage"
+}
+
+// versionless lets "App-1.2.3-linux-x64.tar.gz" match "App-1.3.0-linux-x64.tar.gz".
+func versionless(name string) string {
+	return regexp.MustCompile(`\d+(\.\d+)+`).ReplaceAllString(strings.ToLower(name), "#")
+}
+
+// removeOtherFormat deletes what an install in the other format left: the
+// extracted folder of an archive, or the file of an AppImage.
+func removeOtherFormat(appDir string, old *metadata, nowKind, nowFile string) {
+	if old == nil {
+		return
+	}
+	if nowKind == "appimage" {
+		_ = os.RemoveAll(filepath.Join(appDir, "app"))
+		_ = os.Remove(filepath.Join(appDir, "brunton-launch.sh"))
+	} else if old.AppImageFilename != "" && old.Format == "" {
+		_ = os.Remove(filepath.Join(appDir, old.AppImageFilename))
+	}
+}
+
+func vscodeLatest(feed string) (latestSource, error) {
+	data, err := fetchURLBytes(feed)
+	if err != nil {
+		return latestSource{}, fmt.Errorf("the app's update service did not answer: %v", err)
+	}
+	var v struct {
+		URL    string `json:"url"`
+		SHA256 string `json:"sha256hash"`
+	}
+	if json.Unmarshal(data, &v) != nil || !strings.HasPrefix(v.URL, "https://") {
+		return latestSource{}, fmt.Errorf("the app's update service gave no download")
+	}
+	return latestSource{v.URL, "the app's update service", strings.ToLower(v.SHA256)}, nil
 }
 
 func cmdUpdate(name string) {
@@ -3947,18 +4075,23 @@ func installStatus(appDir, oldSHA string) string {
 func updateOne(a installedApp) string {
 	m := a.meta
 	oldSHA := m.SHA256
-	newURL, how, err := resolveLatestSource(m)
+	src, err := resolveLatestSource(m)
 	if err != nil {
 		die("cannot check %s for updates: %v", m.Name, err)
 	}
-	if newURL != "" {
-		info("Updating %s via %s", m.Name, how)
-		cmdInstallTarget(newURL, false, true, m.Catalog, m.CatalogID, "")
+	// the publisher's checksum says whether anything changed: skip the download
+	if src.sha256 != "" && strings.EqualFold(src.sha256, m.SHA256) {
+		info("%s %s is up to date (checked via %s).", m.Name, m.Version, src.how)
+		return "current"
+	}
+	if src.url != "" {
+		info("Updating %s via %s", m.Name, src.how)
+		cmdInstallTarget(src.url, false, true, m.Catalog, m.CatalogID, "", src.sha256)
 		return installStatus(a.dir, oldSHA)
 	}
 	if m.SourceURL != "" {
 		info("Updating %s from %s", m.Name, m.SourceURL)
-		cmdInstallTarget(m.SourceURL, false, true, m.Catalog, m.CatalogID, "")
+		cmdInstallTarget(m.SourceURL, false, true, m.Catalog, m.CatalogID, "", "")
 		return installStatus(a.dir, oldSHA)
 	}
 	if m.Update != nil && m.Update.Method == "self" {
@@ -4296,7 +4429,7 @@ func main() {
 	switch cmd {
 	case "add", "install":
 		needTarget()
-		cmdInstallTarget(target, force, yes, "", "", source)
+		cmdInstallTarget(target, force, yes, "", "", source, "")
 	case "search":
 		needTarget()
 		cmdSearch(target, refresh, source)
@@ -4335,7 +4468,7 @@ func main() {
 		usage()
 	default:
 		// bare argument: local file, URL, or catalog name to install
-		cmdInstallTarget(cmd, force, yes, "", "", source)
+		cmdInstallTarget(cmd, force, yes, "", "", source, "")
 	}
 	if jsonMode && jsonResult != nil {
 		emitJSON(jsonResult)

@@ -89,7 +89,7 @@ func TestUnsupportedLinksAreNotDownloaded(t *testing.T) {
 		"https://x.test/get":                   "rpm",
 		"https://x.test/downloads":             "web",
 	} {
-		f := caught(func() { cmdInstallTarget(url, false, true, "", "", "") })
+		f := caught(func() { cmdInstallTarget(url, false, true, "", "", "", "") })
 		if f.foreign == nil || f.foreign.Type != want {
 			t.Errorf("%s: died with %q (%+v), want %s", url, f.msg, f.foreign, want)
 		}
