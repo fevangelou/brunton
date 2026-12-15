@@ -324,6 +324,106 @@ A newer file of an installed app replaces it in place: same menu entry, same com
 
 ---
 
+## How Brunton Reads Apps and Finds Updates
+
+Brunton never runs an app to learn about it. It reads a few known files as data and saves what it finds in `~/.local/share/brunton/<app>/brunton.json`.
+
+### 1. Opening the app
+
+| | AppImage | App archive (`.tar.gz`, `.tar.xz`, `.zip`) |
+| :--- | :--- | :--- |
+| **Recognized by** | First bytes: ELF + AppImage marker, or ELF + SquashFS/DwarFS | First bytes: gzip, xz or zip |
+| **Opened with** | Its own `--appimage-extract` (no FUSE, the app doesn't start) | Built-in tar/zip readers; paths escaping the folder are rejected |
+| **Kept** | The `.AppImage` file only | The extracted folder (`app/`) |
+
+`.deb`, `.rpm`, Flatpak, Snap, `.apk` and Windows files are refused, with a pointer to the right tool.
+
+### 2. Name, version, icon and launcher
+
+**AppImages:** the bundled `.desktop` file (top level, then `usr/share/applications/`).
+- Name, icon, categories, link handlers, actions.
+- Version: `X-AppImage-Version`.
+- Icons: `usr/share/icons/hicolor`, then `pixmaps`, then the top-level icon, then `.DirIcon`.
+
+**Archives:** the first of these that answers:
+1. `product-info.json`: JetBrains IDEs, Android Studio (also gives launcher and icon)
+2. `product.json`: VS Code-based editors
+3. `package.json` inside `resources/app.asar`: other Electron apps
+4. A `version` file
+5. The folder name, minus version and processor suffixes
+
+- A version in the download link wins over these files (they often state the engine's version).
+- Launcher: the top-level program named like the app, then `bin/*.sh`, then any top-level program.
+- A menu entry is written if the archive has none.
+- SDKs and command-line tools from the `google` catalog only get links in `~/.local/bin`.
+
+### 3. How the app gets updates
+
+Checked in order; the first answer becomes the `UPDATE` value in `brunton ls`.
+
+| Order | Where | Result |
+| :--- | :--- | :--- |
+| 1 | `resources/app-update.yml` ([electron-updater](https://www.electron.build/auto-update) settings) | `self` |
+| 2 | `resources/app/product.json` (VS Code-based editors: `updateUrl`, `quality`) | `manual`, but `brunton update` uses the service |
+| 3 | `resources/app.asar`: `app-update.yml`, then `package.json`, then the JavaScript code | `self` |
+| 4 | `resources/app/` (unpacked Electron app), same checks | `self` |
+| 5 | The AppImage's `.upd_info` section | `zsync` |
+| 6 | Nothing found | `manual` |
+
+- JavaScript scan: main script first, files up to 30 MB, 200 MB in total. The stable feed of the app's own repository beats test channels.
+- Update addresses that aren't public HTTPS (`http`, `localhost`, private networks) are ignored.
+- Brunton also records the download link, and for catalog installs the catalog and entry.
+
+### 4. What `brunton update` does
+
+The first source that answers wins:
+
+| Order | Source | Used for |
+| :--- | :--- | :--- |
+| 1 | Vendor download page | Google Antigravity and Antigravity IDE |
+| 2 | The app's update service | VS Code-based editors (standard or Kiro-style) |
+| 3 | GitHub's latest release | GitHub downloads; same file, matched without its version |
+| 4 | The catalog it came from | Catalog installs, same catalog |
+| 5 | Electron update feed (`latest-linux.yml`) | Updaters on a plain web server |
+| 6 | The original link | Downloaded again; identical file = no change |
+
+Installed from a local file (no link):
+- `self`: an AppImage updates itself. An archive's updater usually expects an AppImage, so add a newer build.
+- `zsync`: Brunton shows the AppImageUpdate address.
+- `manual`: download the new version, then `brunton add <file>`.
+
+Before anything is replaced:
+- **Checksum:** a published SHA-256 (GitHub, VS Code services, JetBrains) that matches = no download; a mismatch = refused.
+- **Same format:** archives update to archives, AppImages to AppImages.
+- **Right processor:** other architectures are skipped.
+- **Real errors:** a failed check (rate limit, missing entry, no Linux file) stops with an error, never "up to date".
+- **In place:** same id, menu entry, icons, link handlers and command. Settings untouched.
+
+`brunton update --all` continues past failures and ends with a summary.
+
+### 5. AppImages vs. archives
+
+| | AppImage | App archive |
+| :--- | :--- | :--- |
+| **Installed as** | One file | An extracted folder |
+| **Metadata** | Its `.desktop` file | Product files, a `version` file or the folder name |
+| **Its own updater** | Usually works | Usually expects an AppImage; Brunton updates it |
+| **Delta updates** | Possible (`zsync`) | No |
+
+### 6. Current limitations
+
+- `zsync` delta updates aren't applied; Brunton only shows the address.
+- Only Electron and VS Code updaters are recognized; others show as `manual`.
+- After an app updates itself, `brunton info` shows the old version until the next `brunton update`.
+- No checksum check for most `google` and `am` downloads and for plain links.
+- AppImage signatures aren't verified.
+- No rollback: the previous version is removed.
+- No automatic or scheduled checks.
+- Some `am` apps have no direct download (built by their script); some `official` projects are gone.
+- GitHub allows 60 checks an hour without `GITHUB_TOKEN` / `GH_TOKEN`.
+
+---
+
 ## Requirements
 
 - **Linux**, any [family](#supported-linux-distributions--package-repositories), on `x86_64` (`amd64`) or `arm64` (`aarch64`). The `arm64` build is cross-compiled and has had less testing.

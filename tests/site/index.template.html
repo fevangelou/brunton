@@ -207,6 +207,50 @@
                 {{table:How Apps Are Updated}}
                 {{block:How Apps Are Updated}}
                 <p>If a check fails, Brunton says so instead of claiming the app is current. Brunton itself updates with <code>brunton self-update</code>, or from the notice in the web and terminal UIs.</p>
+                <div class="columns">
+                    <div>
+                        <h3>When you install an app</h3>
+                        <ul class="points">
+                            <li>Brunton opens the app <strong>without running it</strong>.</li>
+                            <li>It reads the app’s own files for its name, version and icon.</li>
+                            <li>It checks for a built-in updater (most Electron apps have one).</li>
+                            <li>It remembers where the app came from.</li>
+                            <li>An AppImage stays one file. An archive is unpacked into a folder, and gets a menu entry if it has none.</li>
+                        </ul>
+                    </div>
+                    <div>
+                        <h3>When you update it</h3>
+                        <p>Brunton asks these, in order, and uses the first answer:</p>
+                        <ol class="steps">
+                            <li>The maker’s download page</li>
+                            <li>The app’s own update service</li>
+                            <li>The newest release on GitHub</li>
+                            <li>The catalog you installed it from</li>
+                            <li>The app’s update feed</li>
+                            <li>The link you installed it from</li>
+                        </ol>
+                    </div>
+                    <div>
+                        <h3>Every update is checked</h3>
+                        <ul class="points">
+                            <li>Same file? Nothing is downloaded.</li>
+                            <li>Published checksum doesn’t match? Refused.</li>
+                            <li>An AppImage stays an AppImage, an archive stays an archive.</li>
+                            <li>Archives rarely update themselves on Linux, so Brunton does it for them.</li>
+                            <li>Same menu entry, icon and command. Your settings stay put.</li>
+                        </ul>
+                    </div>
+                    <div>
+                        <h3>Not there yet</h3>
+                        <ul class="points">
+                            <li>Delta (<code>zsync</code>) updates</li>
+                            <li>Updaters other than Electron and VS Code</li>
+                            <li>Checksums for every download</li>
+                            <li>Rollback and scheduled checks</li>
+                        </ul>
+                    </div>
+                </div>
+                <p>All the details, file by file: <a href="https://github.com/fevangelou/brunton#how-brunton-reads-apps-and-finds-updates">How Brunton reads apps and finds updates</a>.</p>
             </section>
 
             <section id="safety" class="wrap">

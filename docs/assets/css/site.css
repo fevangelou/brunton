@@ -167,6 +167,11 @@ td:first-child:not(:last-child) {min-width:12rem;}
 /* --- Lists --- */
 .points {margin-top:2rem;}
 .points li {max-width:80ch;border-top:1px solid var(--line);padding-block:.8rem;}
+.columns .points {margin-top:1rem;}
+.columns + p {margin-top:2.5rem;}
+.steps {margin-top:1rem;padding:0;list-style:none;counter-reset:step;}
+.steps li {display:flex;gap:1rem;border-top:1px solid var(--line);padding-block:.6rem;counter-increment:step;}
+.steps li::before {content:counter(step);min-width:1.25rem;font:500 1rem/1.75 var(--mono);}
 .version {display:flex;flex-wrap:wrap;align-items:baseline;gap:.25rem 1.25rem;margin-block:2rem .75rem;}
 .version span {font-size:2rem;font-weight:900;font-stretch:125%;}
 .version time {color:var(--soft);font:500 1rem/1.5 var(--mono);}
