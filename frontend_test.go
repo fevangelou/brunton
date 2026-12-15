@@ -251,6 +251,16 @@ func TestGUIExposesVersion(t *testing.T) {
 	}
 }
 
+// Every app gets the same bar; apps Brunton cannot update say so on the button.
+func TestGUIUpdateButtonFitsTheApp(t *testing.T) {
+	if strings.Contains(webIndex, "hollow'") || strings.Contains(webIndex, "'hollow") {
+		t.Error("installed apps still get a different bar")
+	}
+	if !strings.Contains(webIndex, ">How to update</button>") {
+		t.Error("no How to update button")
+	}
+}
+
 // --- TUI ---
 
 func press(m tuiModel, keys ...string) tuiModel {

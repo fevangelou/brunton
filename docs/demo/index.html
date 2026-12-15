@@ -52,7 +52,6 @@
 
   /* --- the bar ---------------------------------------------------------- */
   .bar { display: block; position: relative; overflow: hidden; background: var(--bar); height: 8px; }
-  .bar.hollow { background: none; border: 2px solid var(--bar); }
   .bar.working { background: color-mix(in srgb, var(--bar) 28%, var(--paper)); border: 0; }
   .bar.working::after { content: ""; position: absolute; inset: 0; width: 34%; background: var(--bar);
                         animation: work 1.5s cubic-bezier(.6, 0, .4, 1) infinite alternate; }
@@ -465,6 +464,9 @@ async function run(label, id, work) {
 }
 
 // --- installed ---
+// Apps Brunton cannot fetch new versions of get a quieter "How to update"
+const updateButton = (a, solid) => hands(a) ? opButton('ask-update', 'Update', a.id, a.name, solid)
+  : `<button class="link" data-act="ask-update" data-id="${esc(a.id)}" data-name="${esc(a.name)}">How to update</button>`;
 const icon = a => a.icons?.length
   ? `<img class="icon" alt="" src="${esc('icons/' + encodeURIComponent(a.id) + '.svg')}">`
   : tile(a.name);
@@ -488,11 +490,11 @@ async function loadInstalled() {
       ${icon(a)}
       <div class="lockup">
         <button class="name display">${esc(a.name)}</button>
-        <span class="bar ${hands(a) ? '' : 'hollow'}"></span>
+        <span class="bar"></span>
         <p class="notes mono"><span>${esc(a.version || 'version unknown')}</span><span>${updates(a)}</span><span>${esc(origin(a))}</span></p>
       </div>
       <div class="acts" data-act="">
-        <button class="btn" data-op data-act="ask-update" data-id="${esc(a.id)}" data-name="${esc(a.name)}">Update</button>
+        ${updateButton(a)}
         <button class="link" data-op data-act="ask-remove" data-id="${esc(a.id)}" data-name="${esc(a.name)}">Remove</button>
       </div>
     </li>`).join('');
@@ -550,10 +552,10 @@ function unsupportedSheet(u) {
   sheet(u.type === 'web' ? 'That is a web page' : 'Brunton cannot install this file',
     `<p>${u.type === 'web' ? 'The link opens a web page, not a download.' : `<span class="mono">${esc(u.file)}</span> is ${esc(u.what)}.`} Brunton installs AppImage, tar.gz, tar.xz and zip files.</p>`
     + u.advice.map(a => `<p>${esc(a).replace(/(sudo \S+ .+|flatpak install .+|java -jar .+)$/, '<span class="mono">$1</span>').replace(/(https:\/\/[\w./-]+)/, '<a href="$1" target="_blank" rel="noopener">$1</a>')}</p>`).join('')
-    + (look ? '<p>Or look for the app elsewhere:</p>' : ''), CLOSE + look, true);
+    + (look ? '<p>Or look for the app elsewhere:</p>' : ''), CLOSE + look);
 }
-function sheet(title, body, buttons, hollow) {
-  $('dlg').innerHTML = `<h2 class="display" id="dlg-title">${esc(title)}</h2><span class="bar ${hollow ? 'hollow' : ''}"></span>
+function sheet(title, body, buttons) {
+  $('dlg').innerHTML = `<h2 class="display" id="dlg-title">${esc(title)}</h2><span class="bar"></span>
     ${body}<div class="acts">${buttons}</div>`;
   if (!$('dlg').open) $('dlg').showModal();
 }
@@ -568,7 +570,7 @@ async function openInfo(ref) {
   $('dlg').querySelector('.bar').classList.add('working');
   let d;
   try { d = await api('/api/info?app=' + encodeURIComponent(ref)); }
-  catch (e) { if (mine === looking && $('dlg').open) sheet('Could not open this app', `<p>${esc(e.message)}</p>`, CLOSE, true); return; }
+  catch (e) { if (mine === looking && $('dlg').open) sheet('Could not open this app', `<p>${esc(e.message)}</p>`, CLOSE); return; }
   if (mine !== looking || !$('dlg').open) return;
   if (d.installed) {
     const a = d.app, f = d.details, path = p => p && `<span class="mono">${esc(p)}</span>`;
@@ -584,7 +586,7 @@ async function openInfo(ref) {
     ]) + '<h3>Where it came from</h3>' + rows([
       ['Link', path(a.source_url)], ['File', path(f.sourceFile)], ['Catalog entry', path(a.catalog && a.catalog + ':' + a.catalog_id)],
       ['Update feed', path(a.update?.feed_url)], ['Updater', path(a.update?.mechanism)], ['Channel', path(a.update?.channel)], ['Update info', path(a.update_info)], ['SHA-256', path(a.sha256)],
-    ]), CLOSE + opButton('ask-remove', 'Remove', a.id, a.name) + opButton('ask-update', 'Update', a.id, a.name, true), !hands(a));
+    ]), CLOSE + opButton('ask-remove', 'Remove', a.id, a.name) + updateButton(a, true));
   }
   const asset = d.release?.assets?.find(x => x.url === d.installUrl);
   sheet(d.name, (d.description ? `<p>${esc(d.description)}</p>` : '') + rows([
@@ -593,7 +595,7 @@ async function openInfo(ref) {
     ['Download', d.installUrl && `<div class="src mono">${esc(d.installUrl)}</div>${asset?.size ? (asset.size / 1048576).toFixed(1) + ' MB' : ''}`],
     ['Not available', !d.installUrl && esc(d.resolveError || 'The latest release has no file for this computer.')],
     ['Note', d.catalog === 'am' && 'Community build. It may not come from the app’s own developers.'],
-  ]), CLOSE + (d.installUrl ? opButton('install', 'Install', d.catalog + ':' + d.name, d.name, true) : ''), !d.installUrl);
+  ]), CLOSE + (d.installUrl ? opButton('install', 'Install', d.catalog + ':' + d.name, d.name, true) : ''));
 }
 
 // --- actions ---
@@ -617,11 +619,11 @@ const actions = {
     $('q').value = ''; onQuery();
     return { text: outcome(r.action, r.app?.name || d.name) };
   }),
-  'ask-update': d => !hands(apps.find(a => a.id === d.id) || {}) ? sheet('Update ' + d.name,
+  'ask-update': d => !hands(apps.find(a => a.id === d.id) || {}) ? sheet('How to update ' + d.name,
     `<p>${apps.find(a => a.id === d.id)?.update?.method === 'zsync' ? 'This app updates with AppImageUpdate. You can also install a newer file yourself.'
       : 'Brunton does not know where this app came from, so it cannot look for a newer version.'}
       Download the new version, then paste its link or file path into the search field. It replaces this one and your settings stay.</p>`,
-    CLOSE, true) : sheet('Update ' + d.name + '?', '<p>Brunton gets the newest version it can find and replaces this one. Your settings stay. Close the app first if it is open.</p>',
+    CLOSE) : sheet('Update ' + d.name + '?', '<p>Brunton gets the newest version it can find and replaces this one. Your settings stay. Close the app first if it is open.</p>',
     CANCEL + opButton('update', 'Update', d.id, d.name, true)),
   update: d => run('Updating ' + d.name, d.id, async () => ({ text: outcome((await post('/api/update', { target: d.id })).status, d.name) })),
   'ask-all': () => sheet('Update all apps?', `<p>Brunton checks all ${apps.length} apps and replaces the ones that have a newer version. Your settings stay. Close any of them that are open first.</p>`,
@@ -632,12 +634,12 @@ const actions = {
     return { failed: !!bad.length, text: [n ? plural(n, 'app updated.', 'apps updated.') : 'No newer versions installed.', ...bad.map(x => `${x.name}: ${x.error}`)].join(' ') };
   }),
   'ask-remove': d => sheet('Remove ' + d.name + '?', '<p>This deletes the app, its menu entry and its icons. Your settings stay, in case you install it again.</p>',
-    CANCEL + opButton('remove', 'Remove', d.id, d.name, true), true),
+    CANCEL + opButton('remove', 'Remove', d.id, d.name, true)),
   remove: d => run('Removing ' + d.name, d.id, async () => { await post('/api/rm', { target: d.id }); return { text: d.name + ' is removed.' }; }),
   copy: d => navigator.clipboard.writeText(d.id).then(() => toast('Copied. Paste it into a terminal.'), () => toast('Could not copy. Select the command instead.', true)),
   'ask-self-update': d => sheet(`Brunton ${d.id} is available`, `<p>${d.name ? esc(d.name) + '.' : 'Brunton downloads the new version, checks it and restarts itself. Your apps are not affected.'}</p>
     ${/^https:\/\//.test(d.notes) ? `<p><a href="${esc(d.notes)}" target="_blank" rel="noopener">See what changed</a></p>` : ''}`,
-    d.name ? CLOSE : CANCEL + opButton('self-update', 'Update Brunton', d.id, '', true), !!d.name),
+    d.name ? CLOSE : CANCEL + opButton('self-update', 'Update Brunton', d.id, '', true)),
   'self-update': d => run('Updating Brunton', null, async () => {
     await post('/api/self-update', {});
     for (let i = 0; i < 40; i++) { // it restarts; wait for the new version, then load its page
@@ -701,7 +703,7 @@ async function offerAutostart(justInstalled) {
     <p>You can undo this with <span class="mono">brunton service uninstall</span>.</p>`,
     '<button class="link" data-act="close">Not now</button><button class="btn solid" data-op data-act="autostart">Start at login</button>');
   else sheet('Before you open the app', `<p>${why} This system has no systemd user session, so Brunton cannot set that up for you.
-    Add this command to your desktop’s startup programs, or run it first:</p>` + command('brunton gui --no-open' + PORTFLAG), CLOSE, true);
+    Add this command to your desktop’s startup programs, or run it first:</p>` + command('brunton gui --no-open' + PORTFLAG), CLOSE);
 }
 let installed = false; // <install> and appinstalled can both report it
 function appInstalled() {
